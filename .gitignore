@@ -225,3 +225,6 @@ __marimo__/
 # macOS / JetBrains
 .DS_Store
 .idea/
+
+# The frontend has a source folder named lib/
+!frontend/src/lib/
