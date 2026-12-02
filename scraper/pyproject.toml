@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "pymongo>=4.20.2",
     "scrapy>=2.20.0",
+    "scrapy-playwright>=0.0.48",
 ]
 
 [dependency-groups]
