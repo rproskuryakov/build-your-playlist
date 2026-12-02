@@ -1,0 +1,2 @@
+# Used by `npm run cf:dev` (local Worker). Not committed.
+BACKEND_URL=http://127.0.0.1:8000

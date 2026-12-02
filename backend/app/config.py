@@ -32,6 +32,7 @@ class Settings(BaseSettings):
 
     # Signs the session cookie that holds the user's Spotify token. Change outside dev.
     session_secret: str = "dev-only-change-me"
+    session_https_only: bool = False  # set true in production (served over HTTPS)
 
 
 settings = Settings()

@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "build-your-playlist",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Serves the static Astro build; the Worker only runs for /api/* (see run_worker_first).
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    // Where /api/* is forwarded. Set this to the deployed FastAPI URL.
+    "BACKEND_URL": "https://your-backend.example.com"
+  }
+}

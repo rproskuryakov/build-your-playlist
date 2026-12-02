@@ -23,6 +23,11 @@ Frontend (`frontend/`):
 - Requires Node >=22.23.4 (Astro 7 refuses to run on older versions).
 - The React integration was added by hand in `astro.config.mjs`, so `astro add` is not needed.
 
+Cloudflare (`frontend/`): the static Astro build is served by Cloudflare static assets, and `worker/index.ts` forwards `/api/*` to the FastAPI backend (`BACKEND_URL` in `wrangler.jsonc`), so the Spotify session cookie stays first-party. Production builds call the same origin (`API_URL` is empty when `import.meta.env.PROD`).
+- `npm run cf:dev`: build, then run the Worker locally on :8787 (reads `.dev.vars`, copy `.dev.vars.example`)
+- `npm run deploy`: build and deploy (needs `npx wrangler login`)
+- After deploying, set the backend's `FRONTEND_URL`, `CORS_ORIGINS`, `SPOTIFY_REDIRECT_URI` and `SESSION_HTTPS_ONLY` to the Cloudflare domain (see `backend/.env.example`), and register that redirect URI in the Spotify dashboard.
+
 Scraper (`scraper/`, Scrapy + uv):
 - `uv run scrapy crawl genres -O out.json`: parse the everynoise.com genre map. `ROBOTS_TXT_OBEY` is on, and scraped genres are upserted into MongoDB (`scraper.genres`) by `MongoPipeline`.
 - Pages that error are recorded in MongoDB (`scraper.failed_pages`, via `everynoise/failed_pages.py`) and retried with `uv run scrapy crawl genres -a retry_failed=1`. Start it with `docker compose up mongo`. `uv run pytest` runs the tests.

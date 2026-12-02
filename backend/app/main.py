@@ -33,10 +33,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax", max_age=3600)
+app.add_middleware(SessionMiddleware,
+    secret_key=settings.session_secret,
+    same_site="lax",
+    https_only=settings.session_https_only,
+    max_age=3600,
+)
 
 
 @app.get("/health")
+@app.get("/api/health")  # reachable through the Cloudflare Worker, which only forwards /api/*
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
