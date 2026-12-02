@@ -18,6 +18,8 @@ Backend (`backend/`, managed with uv):
 - `uv run python -m app.index_tracks`: compute embeddings for tracks that have none
 - Settings come from `backend/.env` or the repo-root `.env` (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SESSION_SECRET`, `DATABASE_URL`; see `app/config.py`).
 
+- `docker build -t playlist-backend backend`, then run with the settings as environment variables (`DATABASE_URL`, `SPOTIFY_*`, `SESSION_SECRET`, and so on). The image bakes in the embedding model, listens on `$PORT` (default 8000) and has a `/health` check. It has not been built on this machine, because Docker hangs here.
+
 Frontend (`frontend/`):
 - `npm install`, `npm run dev` (:4321), `npm run build`
 - Requires Node >=22.23.4 (Astro 7 refuses to run on older versions).
