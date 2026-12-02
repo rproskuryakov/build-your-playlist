@@ -96,9 +96,31 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .error { margin: 2rem 0 0; color: var(--error); font-weight: 500; }
 .empty { margin: 3rem 0 0; color: var(--muted); }
 
+.save { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-start; margin-top: 3rem; }
+.save-item { min-width: 11rem; }
+button.secondary, a.open {
+  display: inline-block;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1.3rem;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+button.secondary:hover:not(:disabled), a.open:hover { background: var(--ink); color: var(--paper); }
+button.secondary:disabled { border-color: var(--rule); color: var(--muted); cursor: progress; }
+a.open { border-color: var(--blue); color: var(--blue); }
+a.open:hover { background: var(--blue); color: #fff; }
+a.open:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.small { margin: 0.5rem 0 0; font-size: 0.9375rem; }
+.saved { color: var(--muted); }
+
 .tracks {
   list-style: none;
-  margin: 4rem 0 0;
+  margin: 2rem 0 0;
   padding: 0;
   border-top: 2px solid var(--ink);
   /* One shared set of columns, so every row lines up. */
@@ -136,6 +158,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
+  button.secondary, a.open { transition: none; }
   .tracks li { animation: none; }
   button[type='submit'] { transition: none; }
 }

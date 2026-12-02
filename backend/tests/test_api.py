@@ -78,3 +78,43 @@ def test_create_playlist_batches_and_returns_url():
     url = spotify.create_playlist("tok", "n", "d", [f"t{i}" for i in range(150)], client=client)
     assert url.endswith("/playlist/p1")
     assert [c for c in calls if c[1].endswith("/tracks")] == [("POST", "/v1/playlists/p1/tracks")] * 2
+
+
+def test_apple_music_503_without_credentials(client, monkeypatch):
+    monkeypatch.setattr("app.apple_music.settings.apple_team_id", "")
+    assert client.get("/api/apple-music/token").status_code == 503
+    assert client.post("/api/apple-music/resolve", json={"tracks": [{"title": "a", "artist": "b"}]}).status_code == 503
+
+
+def test_apple_developer_token_is_a_valid_es256_jwt(monkeypatch):
+    import jwt
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    from app import apple_music
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    pem = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+    for name, val in (("apple_team_id", "TEAM"), ("apple_key_id", "KEY"), ("apple_private_key", pem.replace("\n", "\\n"))):
+        monkeypatch.setattr(f"app.apple_music.settings.{name}", val)
+    apple_music._cache.update(token=None, exp=0.0)
+
+    token = apple_music.developer_token()
+    claims = jwt.decode(token, key.public_key(), algorithms=["ES256"])
+    assert claims["iss"] == "TEAM" and jwt.get_unverified_header(token)["kid"] == "KEY"
+
+
+def test_apple_resolve_maps_matches_and_misses():
+    import httpx
+
+    from app import apple_music
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "Kavinsky" in req.url.params["term"]:
+            return httpx.Response(200, json={"results": {"songs": {"data": [{"id": "111"}]}}})
+        return httpx.Response(200, json={"results": {}})
+
+    c = httpx.Client(transport=httpx.MockTransport(handler))
+    assert apple_music.resolve_songs([("Night Drive", "Kavinsky"), ("Nope", "Nobody")], client=c) == ["111", None]

@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     spotify_client_secret: str = ""
     spotify_redirect_uri: str = "http://localhost:8000/api/spotify/callback"
 
+    # Apple Music: from an Apple Developer account (Media ID + private key for MusicKit).
+    apple_team_id: str = ""
+    apple_key_id: str = ""
+    apple_private_key: str = ""  # contents of the .p8 file; literal "\\n" sequences are accepted
+    apple_storefront: str = "us"
+
     # Signs the session cookie that holds the user's Spotify token. Change outside dev.
     session_secret: str = "dev-only-change-me"
 

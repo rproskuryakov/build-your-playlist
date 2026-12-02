@@ -1,21 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { examplePrompts, fixtureTracks } from '../fixtures/playlist';
-
-export interface Track {
-  title: string;
-  artist: string;
-  genre?: string;
-  // Direct links, when known; otherwise the buttons fall back to a search for the track.
-  spotifyUrl?: string;
-  appleMusicUrl?: string;
-}
+import { API_URL, USE_FIXTURES } from '../lib/api';
+import { takeRememberedPlaylist } from '../lib/spotify';
+import type { Track } from '../lib/types';
+import SaveButtons from './SaveButtons';
 
 const searchTerm = (t: Track) => encodeURIComponent(`${t.artist} ${t.title}`);
 const spotifyHref = (t: Track) => t.spotifyUrl ?? `https://open.spotify.com/search/${searchTerm(t)}`;
 const appleMusicHref = (t: Track) => t.appleMusicUrl ?? `https://music.apple.com/search?term=${searchTerm(t)}`;
 
-const API_URL = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8000';
-const USE_FIXTURES = import.meta.env.PUBLIC_USE_FIXTURES === 'true';
 
 async function fetchPlaylist(prompt: string): Promise<Track[]> {
   if (USE_FIXTURES) {
@@ -35,15 +28,35 @@ async function fetchPlaylist(prompt: string): Promise<Track[]> {
 export default function PlaylistBuilder() {
   const [prompt, setPrompt] = useState('');
   const [tracks, setTracks] = useState<Track[] | null>(null);
+  const [builtFrom, setBuiltFrom] = useState('');
   const [round, setRound] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resumeSpotify, setResumeSpotify] = useState(false);
+
+  // Back from Spotify's login: restore the playlist and finish saving it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('spotify');
+    if (!result) return;
+    window.history.replaceState({}, '', window.location.pathname);
+    const saved = takeRememberedPlaylist();
+    if (saved) {
+      setPrompt(saved.prompt);
+      setTracks(saved.tracks);
+      setBuiltFrom(saved.prompt);
+      setRound((r) => r + 1);
+    }
+    if (result === 'connected' && saved) setResumeSpotify(true);
+    else if (result !== 'connected') setError('Spotify login did not finish. Try saving again.');
+  }, []);
 
   async function build(text: string) {
     setLoading(true);
     setError(null);
     try {
       setTracks(await fetchPlaylist(text));
+      setBuiltFrom(text);
       setRound((r) => r + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
@@ -105,6 +118,9 @@ export default function PlaylistBuilder() {
       <div aria-live="polite" aria-busy={loading}>
         {tracks && tracks.length === 0 && (
           <p className="empty">No tracks matched that description. Try naming a genre or a mood.</p>
+        )}
+        {tracks && tracks.length > 0 && (
+          <SaveButtons key={`save-${round}`} prompt={builtFrom} tracks={tracks} autoStartSpotify={resumeSpotify} />
         )}
         {tracks && tracks.length > 0 && (
           <ol className="tracks" key={round}>

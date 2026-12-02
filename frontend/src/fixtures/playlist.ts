@@ -1,4 +1,4 @@
-import type { Track } from '../components/PlaylistBuilder';
+import type { Track } from '../lib/types';
 
 // Used when PUBLIC_USE_FIXTURES=true, so the UI can be developed without the backend.
 export const fixtureTracks: Track[] = [
