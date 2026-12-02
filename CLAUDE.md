@@ -13,6 +13,8 @@ Backend (`backend/`, managed with uv):
 - `uv run fastapi dev app/main.py` (or `uv run uvicorn app.main:app --reload`): run the API on :8000
 - `uv run pytest`, or `uv run pytest tests/test_api.py::test_health` for a single test
 - `uv run ruff check .`
+- `USE_FIXTURES=true` (set in `backend/.env`, gitignored) serves `/api/playlists` from `app/fixtures_data.json` (30 real Spotify tracks) with no Postgres or embedding model. Regenerate it with `uv run python -m scripts.build_fixtures`.
+- Run everything on `127.0.0.1`, not `localhost`: Spotify rejects `localhost` redirect URIs, and the session cookie must stay on one host. Register `http://127.0.0.1:8000/api/spotify/callback` in the Spotify dashboard, and start the frontend with `npm run dev -- --host 127.0.0.1`.
 - `uv run python -m app.index_tracks`: compute embeddings for tracks that have none
 - Settings come from `backend/.env` or the repo-root `.env` (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SESSION_SECRET`, `DATABASE_URL`; see `app/config.py`).
 

@@ -1,17 +1,17 @@
 import time
+from collections.abc import Callable
 from typing import Annotated
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
-from psycopg import Connection
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import apple_music, spotify
+from . import apple_music, fixtures, spotify
 from .config import settings
-from .db import get_conn
-from .embeddings import Embedder, get_embedder
+from .db import get_pool
+from .embeddings import get_embedder
 from .schemas import (
     AppleMusicToken,
     PlaylistRequest,
@@ -52,14 +52,23 @@ def _track(row: dict) -> Track:
     )
 
 
+Searcher = Callable[[str, int], list[dict]]
+
+
+def get_searcher() -> Searcher:
+    if settings.use_fixtures:
+        return fixtures.search
+
+    def run(prompt: str, limit: int) -> list[dict]:
+        with get_pool().connection() as conn:
+            return search_tracks(conn, get_embedder(), prompt, limit)
+
+    return run
+
+
 @app.post("/api/playlists", response_model=PlaylistResponse, response_model_by_alias=True)
-def create_playlist(
-    req: PlaylistRequest,
-    conn: Annotated[Connection, Depends(get_conn)],
-    embedder: Annotated[Embedder, Depends(get_embedder)],
-) -> PlaylistResponse:
-    rows = search_tracks(conn, embedder, req.prompt, req.limit)
-    return PlaylistResponse(tracks=[_track(r) for r in rows])
+def create_playlist(req: PlaylistRequest, search: Annotated[Searcher, Depends(get_searcher)]) -> PlaylistResponse:
+    return PlaylistResponse(tracks=[_track(r) for r in search(req.prompt, req.limit)])
 
 
 @app.get("/api/spotify/login")

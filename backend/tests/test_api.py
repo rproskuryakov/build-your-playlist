@@ -2,29 +2,16 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import spotify
-from app.db import get_conn
-from app.embeddings import get_embedder
-from app.main import app
+from app import fixtures, spotify
+from app.main import app, get_searcher
 from app.search import build_tsquery
-
-
-class FakeEmbedder:
-    def embed_query(self, text):
-        return [0.0] * 384
-
-    def embed_documents(self, texts):
-        return [[0.0] * 384 for _ in texts]
-
 
 ROW = {"spotify_id": "abc", "title": "Night Drive", "artist": "Kavinsky", "genres": ["synthwave"], "preview_url": None}
 
 
 @pytest.fixture
 def client(monkeypatch):
-    app.dependency_overrides[get_conn] = lambda: None
-    app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
-    monkeypatch.setattr("app.main.search_tracks", lambda conn, emb, prompt, limit: [ROW])
+    app.dependency_overrides[get_searcher] = lambda: lambda prompt, limit: [ROW]
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -118,3 +105,18 @@ def test_apple_resolve_maps_matches_and_misses():
 
     c = httpx.Client(transport=httpx.MockTransport(handler))
     assert apple_music.resolve_songs([("Night Drive", "Kavinsky"), ("Nope", "Nobody")], client=c) == ["111", None]
+
+
+def test_fixture_search_matches_prompt_words_and_always_returns_tracks():
+    night = fixtures.search("late night drive through a neon city", limit=5)
+    assert any("synthwave" in t["genres"] for t in night[:3])
+    run = fixtures.search("high energy for a 5k run", limit=5)
+    assert any("workout" in t["tags"] for t in run[:3])
+    assert len(fixtures.search("zzzz nothing matches", limit=7)) == 7
+
+
+def test_fixture_mode_serves_playlists_without_a_database(monkeypatch):
+    monkeypatch.setattr("app.main.settings.use_fixtures", True)
+    r = TestClient(app).post("/api/playlists", json={"prompt": "rainy sunday acoustic", "limit": 5})
+    assert r.status_code == 200 and len(r.json()["tracks"]) == 5
+    assert all(len(t["spotifyId"]) == 22 for t in r.json()["tracks"])

@@ -10,15 +10,19 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", ROOT / ".env"), extra="ignore")
 
     database_url: str = "postgresql://postgres:postgres@localhost:5432/playlist"
-    cors_origins: list[str] = ["http://localhost:4321"]
-    frontend_url: str = "http://localhost:4321"
+    # Serve playlists from app/fixtures_data.json instead of Postgres. For development.
+    use_fixtures: bool = False
+    # Spotify only accepts 127.0.0.1 (not "localhost") as a local redirect URI, and the session
+    # cookie must stay on one host, so local development runs everything on 127.0.0.1.
+    cors_origins: list[str] = ["http://127.0.0.1:4321", "http://localhost:4321"]
+    frontend_url: str = "http://127.0.0.1:4321"
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384  # keep in step with vector(384) in db/migrations/0002_tracks.sql
 
     spotify_client_id: str = ""
     spotify_client_secret: str = ""
-    spotify_redirect_uri: str = "http://localhost:8000/api/spotify/callback"
+    spotify_redirect_uri: str = "http://127.0.0.1:8000/api/spotify/callback"
 
     # Apple Music: from an Apple Developer account (Media ID + private key for MusicKit).
     apple_team_id: str = ""
