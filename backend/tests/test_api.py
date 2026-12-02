@@ -1,14 +1,80 @@
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
+from app import spotify
+from app.db import get_conn
+from app.embeddings import get_embedder
 from app.main import app
+from app.search import build_tsquery
 
-client = TestClient(app)
+
+class FakeEmbedder:
+    def embed_query(self, text):
+        return [0.0] * 384
+
+    def embed_documents(self, texts):
+        return [[0.0] * 384 for _ in texts]
 
 
-def test_health():
+ROW = {"spotify_id": "abc", "title": "Night Drive", "artist": "Kavinsky", "genres": ["synthwave"], "preview_url": None}
+
+
+@pytest.fixture
+def client(monkeypatch):
+    app.dependency_overrides[get_conn] = lambda: None
+    app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
+    monkeypatch.setattr("app.main.search_tracks", lambda conn, emb, prompt, limit: [ROW])
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
 
-def test_create_playlist_validates_prompt():
+def test_playlist_validates_prompt(client):
     assert client.post("/api/playlists", json={"prompt": ""}).status_code == 422
-    assert client.post("/api/playlists", json={"prompt": "chill"}).json() == {"tracks": []}
+
+
+def test_playlist_returns_camelcase_tracks(client):
+    t = client.post("/api/playlists", json={"prompt": "late night drive"}).json()["tracks"][0]
+    assert t["spotifyId"] == "abc" and t["genre"] == "synthwave"
+    assert t["spotifyUrl"] == "https://open.spotify.com/track/abc"
+
+
+def test_saving_requires_spotify_login(client):
+    r = client.post("/api/spotify/playlists", json={"name": "x", "track_ids": ["abc"]})
+    assert r.status_code == 401 and r.json()["detail"]["login_url"] == "/api/spotify/login"
+
+
+def test_login_503_without_credentials(client, monkeypatch):
+    monkeypatch.setattr("app.main.settings.spotify_client_id", "")
+    assert client.get("/api/spotify/login", follow_redirects=False).status_code == 503
+
+
+def test_callback_rejects_bad_state(client):
+    r = client.get("/api/spotify/callback?code=c&state=nope", follow_redirects=False)
+    assert r.headers["location"].endswith("?spotify=denied")
+
+
+def test_build_tsquery():
+    assert build_tsquery("Late-night drive, drive!") == "late | night | drive"
+    assert build_tsquery("!!!") == ""
+
+
+def test_create_playlist_batches_and_returns_url():
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append((req.method, req.url.path))
+        if req.url.path == "/v1/me":
+            return httpx.Response(200, json={"id": "u1"})
+        if req.url.path == "/v1/users/u1/playlists":
+            return httpx.Response(201, json={"id": "p1", "external_urls": {"spotify": "https://open.spotify.com/playlist/p1"}})
+        return httpx.Response(201, json={"snapshot_id": "s"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    url = spotify.create_playlist("tok", "n", "d", [f"t{i}" for i in range(150)], client=client)
+    assert url.endswith("/playlist/p1")
+    assert [c for c in calls if c[1].endswith("/tracks")] == [("POST", "/v1/playlists/p1/tracks")] * 2

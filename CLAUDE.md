@@ -13,6 +13,8 @@ Backend (`backend/`, managed with uv):
 - `uv run fastapi dev app/main.py` (or `uv run uvicorn app.main:app --reload`): run the API on :8000
 - `uv run pytest`, or `uv run pytest tests/test_api.py::test_health` for a single test
 - `uv run ruff check .`
+- `uv run python -m app.index_tracks`: compute embeddings for tracks that have none
+- Settings come from `backend/.env` or the repo-root `.env` (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SESSION_SECRET`, `DATABASE_URL`; see `app/config.py`).
 
 Frontend (`frontend/`):
 - `npm install`, `npm run dev` (:4321), `npm run build`
@@ -36,7 +38,10 @@ A small website that builds a music playlist from a natural-language (AI) prompt
 - **Backend**: FastAPI (Python). It takes the user's prompt, uses an AI model to turn it into genre and metadata criteria, queries the genre data, and returns a playlist.
 - **Scraper**: Scrapy (Python) spiders that parse genre and artist metadata from everynoise.com and store it in MongoDB.
 - **Scraper storage**: all scraper output goes to MongoDB: scraped genres and the retry queue of failed pages.
-- **Database**: Postgres, with an initial `genres` table in `db/migrations`. The backend reads only from Postgres. The scraper never writes to it: the separate `etl/` process copies genres from MongoDB (`scraper.genres`) into Postgres, so MongoDB document fields and the Postgres columns must be kept in step.
+- **Search** (`backend/app/search.py`): `POST /api/playlists` embeds the prompt locally (fastembed, `BAAI/bge-small-en-v1.5`, 384 dims) and runs one SQL query that fuses pgvector cosine search and Postgres full-text search with reciprocal rank fusion. The embedding dimension is fixed in `db/migrations/0002_tracks.sql` (`vector(384)`), so changing the model means a migration and re-embedding.
+- **Spotify** (`backend/app/spotify.py`): creating a playlist needs the user's login (Authorization Code flow), because the app's client credentials cannot write to a user's account. The token lives in the signed session cookie. The flow is `GET /api/spotify/login`, then `/callback`, then `POST /api/spotify/playlists`, which answers 401 with a `login_url` when there is no valid token.
+- **Tracks table**: `tracks` (migration 0002) is searched by the backend, but nothing populates it yet. It needs a loader, presumably from the Spotify API using artist ids from the scraped data, and then `app.index_tracks`.
+- **Database**: Postgres with pgvector (the `pgvector/pgvector` image in `docker-compose.yml`), with an initial `genres` table in `db/migrations`. The backend reads only from Postgres. The scraper never writes to it: the separate `etl/` process copies genres from MongoDB (`scraper.genres`) into Postgres, so MongoDB document fields and the Postgres columns must be kept in step.
 
 ## Conventions to establish
 

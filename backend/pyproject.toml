@@ -4,6 +4,11 @@ version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
     "fastapi>=0.162.5",
+    "fastembed>=0.9.1",
+    "httpx>=0.29.0",
+    "itsdangerous>=2.2.0",
+    "pgvector>=0.5.1",
+    "psycopg[binary,pool]>=3.3.9",
     "pydantic-settings>=2.15.0",
     "uvicorn[standard]>=0.54.0",
 ]

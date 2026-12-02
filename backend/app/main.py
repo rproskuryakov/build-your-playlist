@@ -1,17 +1,36 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+import time
+from typing import Annotated
 
+import httpx
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from psycopg import Connection
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import spotify
 from .config import settings
-from .schemas import PlaylistRequest, PlaylistResponse
+from .db import get_conn
+from .embeddings import Embedder, get_embedder
+from .schemas import (
+    PlaylistRequest,
+    PlaylistResponse,
+    SavePlaylistRequest,
+    SavePlaylistResponse,
+    Track,
+)
+from .search import search_tracks
 
 app = FastAPI(title="Build your playlist")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_credentials=True,  # the session cookie carries the Spotify login
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax", max_age=3600)
 
 
 @app.get("/health")
@@ -19,7 +38,62 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/api/playlists", response_model=PlaylistResponse)
-def create_playlist(req: PlaylistRequest) -> PlaylistResponse:
-    # TODO: prompt -> genre criteria via AI, then query Postgres.
-    return PlaylistResponse(tracks=[])
+def _track(row: dict) -> Track:
+    return Track(
+        spotify_id=row["spotify_id"],
+        title=row["title"],
+        artist=row["artist"],
+        genre=row["genres"][0] if row["genres"] else None,
+        spotify_url=f"https://open.spotify.com/track/{row['spotify_id']}",
+        preview_url=row["preview_url"],
+    )
+
+
+@app.post("/api/playlists", response_model=PlaylistResponse, response_model_by_alias=True)
+def create_playlist(
+    req: PlaylistRequest,
+    conn: Annotated[Connection, Depends(get_conn)],
+    embedder: Annotated[Embedder, Depends(get_embedder)],
+) -> PlaylistResponse:
+    rows = search_tracks(conn, embedder, req.prompt, req.limit)
+    return PlaylistResponse(tracks=[_track(r) for r in rows])
+
+
+@app.get("/api/spotify/login")
+def spotify_login(request: Request) -> RedirectResponse:
+    if not settings.spotify_client_id:
+        raise HTTPException(503, "Spotify is not configured: set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET.")
+    state = spotify.new_state()
+    request.session["spotify_state"] = state
+    return RedirectResponse(spotify.authorize_url(state))
+
+
+@app.get("/api/spotify/callback")
+def spotify_callback(request: Request, code: str | None = None, state: str | None = None, error: str | None = None):
+    back = settings.frontend_url
+    expected = request.session.pop("spotify_state", None)
+    if error or not code or not expected or state != expected:
+        return RedirectResponse(f"{back}?spotify=denied")
+    try:
+        token = spotify.exchange_code(code)
+    except (spotify.SpotifyError, httpx.HTTPError):
+        return RedirectResponse(f"{back}?spotify=error")
+    request.session["spotify_token"] = token["access_token"]
+    request.session["spotify_expires_at"] = time.time() + token.get("expires_in", 3600) - 30
+    return RedirectResponse(f"{back}?spotify=connected")
+
+
+@app.post("/api/spotify/playlists", response_model=SavePlaylistResponse)
+def save_spotify_playlist(req: SavePlaylistRequest, request: Request) -> SavePlaylistResponse:
+    token = request.session.get("spotify_token")
+    if not token or request.session.get("spotify_expires_at", 0) < time.time():
+        # The frontend sends the user to login_url, then they come back and retry.
+        raise HTTPException(401, detail={"message": "Log in to Spotify first.", "login_url": "/api/spotify/login"})
+    try:
+        url = spotify.create_playlist(token, req.name, req.description, req.track_ids)
+    except PermissionError:
+        request.session.pop("spotify_token", None)
+        raise HTTPException(401, detail={"message": "Spotify session expired.", "login_url": "/api/spotify/login"}) from None
+    except (spotify.SpotifyError, httpx.HTTPError) as e:
+        raise HTTPException(502, str(e)) from e
+    return SavePlaylistResponse(url=url)
