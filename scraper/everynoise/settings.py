@@ -88,6 +88,8 @@ DOWNLOADER_MIDDLEWARE_RESPONSE_EXCEPTIONS = True
 FEED_EXPORT_ENCODING = "utf-8"
 FEED_MODE = "create"
 
-# Persistence is not wired up yet: enable once the Postgres schema exists.
-# ITEM_PIPELINES = {"everynoise.pipelines.PostgresPipeline": 300}
-DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/playlist"
+ITEM_PIPELINES = {"everynoise.pipelines.MongoPipeline": 300}
+
+# All scraped data and the retry queue of failed pages (`-a retry_failed=1`) live in MongoDB.
+MONGO_URI = "mongodb://localhost:27017"
+MONGO_DB = "scraper"

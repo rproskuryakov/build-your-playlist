@@ -12,5 +12,13 @@ services:
       # Applied once, on first start of an empty volume.
       - ./db/migrations:/docker-entrypoint-initdb.d:ro
 
+  mongo:
+    image: mongo:8
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+
 volumes:
   pgdata:
+  mongodata:
