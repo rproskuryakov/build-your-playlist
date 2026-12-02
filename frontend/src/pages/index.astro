@@ -1,15 +1,18 @@
 ---
 import PlaylistBuilder from '../components/PlaylistBuilder';
+import '../styles/global.css';
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Build your playlist</title>
   </head>
   <body>
-    <h1>Build your playlist</h1>
-    <PlaylistBuilder client:load />
+    <main class="page">
+      <p class="brand">Build your playlist</p>
+      <PlaylistBuilder client:load />
+    </main>
   </body>
 </html>

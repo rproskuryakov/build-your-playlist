@@ -1,59 +1,117 @@
 import { useState } from 'react';
+import { examplePrompts, fixtureTracks } from '../fixtures/playlist';
 
-interface Track {
+export interface Track {
   title: string;
   artist: string;
+  genre?: string;
 }
 
 const API_URL = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8000';
+const USE_FIXTURES = import.meta.env.PUBLIC_USE_FIXTURES === 'true';
+
+async function fetchPlaylist(prompt: string): Promise<Track[]> {
+  if (USE_FIXTURES) {
+    await new Promise((r) => setTimeout(r, 700));
+    return fixtureTracks;
+  }
+  const res = await fetch(`${API_URL}/api/playlists`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt }),
+  });
+  if (!res.ok) throw new Error(`The server answered with ${res.status}. Try again in a moment.`);
+  const data: { tracks: Track[] } = await res.json();
+  return data.tracks;
+}
 
 export default function PlaylistBuilder() {
   const [prompt, setPrompt] = useState('');
-  const [tracks, setTracks] = useState<Track[]>([]);
+  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const [round, setRound] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function build(text: string) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_URL}/api/playlists`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
-      });
-      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-      const data: { tracks: Track[] } = await res.json();
-      setTracks(data.tracks);
+      setTracks(await fetchPlaylist(text));
+      setRound((r) => r + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
     } finally {
       setLoading(false);
     }
   }
 
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (prompt.trim()) build(prompt.trim());
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (prompt.trim() && !loading) build(prompt.trim());
+    }
+  }
+
   return (
-    <section>
+    <div className="builder">
       <form onSubmit={onSubmit}>
+        <label className="sr-only" htmlFor="prompt">
+          Describe the playlist you want
+        </label>
         <textarea
+          id="prompt"
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Describe the playlist you want…"
-          rows={3}
+          onKeyDown={onKeyDown}
+          placeholder="Describe the playlist you want"
+          rows={2}
         />
-        <button type="submit" disabled={loading || !prompt.trim()}>
-          {loading ? 'Building…' : 'Build playlist'}
-        </button>
+        <div className="actions">
+          <button type="submit" disabled={loading || !prompt.trim()}>
+            {loading ? 'Building…' : 'Build playlist'}
+          </button>
+          {!tracks && (
+            <ul className="examples">
+              {examplePrompts.map((p) => (
+                <li key={p}>
+                  <button type="button" className="link" onClick={() => setPrompt(p)}>
+                    {p}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </form>
-      {error && <p role="alert">{error}</p>}
-      <ol>
-        {tracks.map((t, i) => (
-          <li key={i}>
-            {t.artist} — {t.title}
-          </li>
-        ))}
-      </ol>
-    </section>
+
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+
+      <div aria-live="polite" aria-busy={loading}>
+        {tracks && tracks.length === 0 && (
+          <p className="empty">No tracks matched that description. Try naming a genre or a mood.</p>
+        )}
+        {tracks && tracks.length > 0 && (
+          <ol className="tracks" key={round}>
+            {tracks.map((t, i) => (
+              <li key={`${t.artist}-${t.title}`} style={{ ['--i' as string]: i }}>
+                <span className="n">{String(i + 1).padStart(2, '0')}</span>
+                <span className="title">{t.title}</span>
+                <span className="artist">{t.artist}</span>
+                {t.genre && <span className="genre">{t.genre}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
   );
 }
