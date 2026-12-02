@@ -5,7 +5,14 @@ export interface Track {
   title: string;
   artist: string;
   genre?: string;
+  // Direct links, when known; otherwise the buttons fall back to a search for the track.
+  spotifyUrl?: string;
+  appleMusicUrl?: string;
 }
+
+const searchTerm = (t: Track) => encodeURIComponent(`${t.artist} ${t.title}`);
+const spotifyHref = (t: Track) => t.spotifyUrl ?? `https://open.spotify.com/search/${searchTerm(t)}`;
+const appleMusicHref = (t: Track) => t.appleMusicUrl ?? `https://music.apple.com/search?term=${searchTerm(t)}`;
 
 const API_URL = import.meta.env.PUBLIC_API_URL ?? 'http://localhost:8000';
 const USE_FIXTURES = import.meta.env.PUBLIC_USE_FIXTURES === 'true';
@@ -106,7 +113,15 @@ export default function PlaylistBuilder() {
                 <span className="n">{String(i + 1).padStart(2, '0')}</span>
                 <span className="title">{t.title}</span>
                 <span className="artist">{t.artist}</span>
-                {t.genre && <span className="genre">{t.genre}</span>}
+                <span className="genre">{t.genre}</span>
+                <span className="listen">
+                  <a href={spotifyHref(t)} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${t.title} on Spotify`}>
+                    Spotify
+                  </a>
+                  <a href={appleMusicHref(t)} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${t.title} on Apple Music`}>
+                    Apple Music
+                  </a>
+                </span>
               </li>
             ))}
           </ol>
