@@ -24,6 +24,8 @@ Scraper (`scraper/`, Scrapy + uv):
 - Pages that error are recorded in MongoDB (`scraper.failed_pages`, via `everynoise/failed_pages.py`) and retried with `uv run scrapy crawl genres -a retry_failed=1`. Start it with `docker compose up mongo`. `uv run pytest` runs the tests.
 - everynoise.com currently answers Scrapy's default user agent with a Cloudflare 403, so the spider yields nothing until that is resolved. Do not work around it by spoofing a browser UA. The site's robots.txt carries `Content-Signal: ai-train=no, use=reference` and blocks many AI crawlers.
 
+ETL (`etl/`, uv): `uv run python -m etl_genres.sync` upserts `scraper.genres` from MongoDB into the Postgres `genres` table. `uv run pytest` runs the tests, which cover only the mapping and the SQL text, not a live Postgres.
+
 ## Project
 
 A small website that builds a music playlist from a natural-language (AI) prompt.
@@ -34,7 +36,7 @@ A small website that builds a music playlist from a natural-language (AI) prompt
 - **Backend**: FastAPI (Python). It takes the user's prompt, uses an AI model to turn it into genre and metadata criteria, queries the genre data, and returns a playlist.
 - **Scraper**: Scrapy (Python) spiders that parse genre and artist metadata from everynoise.com and store it in MongoDB.
 - **Scraper storage**: all scraper output goes to MongoDB: scraped genres and the retry queue of failed pages.
-- **Database**: Postgres, with an initial `genres` table in `db/migrations`. The backend reads only from Postgres. The scraper never writes to it: a separate, not yet built, extraction process copies genres from MongoDB (`scraper.genres`) into Postgres, so MongoDB document fields and the Postgres columns must be kept in step.
+- **Database**: Postgres, with an initial `genres` table in `db/migrations`. The backend reads only from Postgres. The scraper never writes to it: the separate `etl/` process copies genres from MongoDB (`scraper.genres`) into Postgres, so MongoDB document fields and the Postgres columns must be kept in step.
 
 ## Conventions to establish
 
