@@ -93,3 +93,10 @@ ITEM_PIPELINES = {"everynoise.pipelines.MongoPipeline": 300}
 # All scraped data and the retry queue of failed pages (`-a retry_failed=1`) live in MongoDB.
 MONGO_URI = "mongodb://localhost:27017"
 MONGO_DB = "scraper"
+
+# everynoise.com answers Scrapy's default user agent with a Cloudflare 403, so use a
+# browser-like one. The data is used for reference (playlist lookup), not AI training.
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)

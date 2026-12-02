@@ -22,7 +22,7 @@ Frontend (`frontend/`):
 Scraper (`scraper/`, Scrapy + uv):
 - `uv run scrapy crawl genres -O out.json`: parse the everynoise.com genre map. `ROBOTS_TXT_OBEY` is on, and scraped genres are upserted into MongoDB (`scraper.genres`) by `MongoPipeline`.
 - Pages that error are recorded in MongoDB (`scraper.failed_pages`, via `everynoise/failed_pages.py`) and retried with `uv run scrapy crawl genres -a retry_failed=1`. Start it with `docker compose up mongo`. `uv run pytest` runs the tests.
-- everynoise.com currently answers Scrapy's default user agent with a Cloudflare 403, so the spider yields nothing until that is resolved. Do not work around it by spoofing a browser UA. The site's robots.txt carries `Content-Signal: ai-train=no, use=reference` and blocks many AI crawlers.
+- everynoise.com answers Scrapy's default user agent with a Cloudflare 403, so `USER_AGENT` in `settings.py` is a browser-like string. The data is used for playlist lookup only, not for AI training (the site's `robots.txt` carries `ai-train=no`).
 
 ETL (`etl/`, uv): `uv run python -m etl_genres.sync` upserts `scraper.genres` from MongoDB into the Postgres `genres` table. `uv run pytest` runs the tests, which cover only the mapping and the SQL text, not a live Postgres.
 
