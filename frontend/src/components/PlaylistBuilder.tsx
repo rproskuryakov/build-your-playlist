@@ -7,7 +7,6 @@ import SaveButtons from './SaveButtons';
 
 const searchTerm = (t: Track) => encodeURIComponent(`${t.artist} ${t.title}`);
 const spotifyHref = (t: Track) => t.spotifyUrl ?? `https://open.spotify.com/search/${searchTerm(t)}`;
-const appleMusicHref = (t: Track) => t.appleMusicUrl ?? `https://music.apple.com/search?term=${searchTerm(t)}`;
 
 
 async function fetchPlaylist(prompt: string): Promise<Track[]> {
@@ -133,9 +132,6 @@ export default function PlaylistBuilder() {
                 <span className="listen">
                   <a href={spotifyHref(t)} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${t.title} on Spotify`}>
                     Spotify
-                  </a>
-                  <a href={appleMusicHref(t)} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${t.title} on Apple Music`}>
-                    Apple Music
                   </a>
                 </span>
               </li>

@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { playlistDescription, playlistName, sleep, USE_FIXTURES } from '../lib/api';
-import { createAppleMusicPlaylist } from '../lib/appleMusic';
 import { createSpotifyPlaylist, LoginRequired, rememberPlaylist } from '../lib/spotify';
 import type { Track } from '../lib/types';
 
-type Service = 'spotify' | 'apple';
+type Service = 'spotify';
 type State = { status: 'idle' | 'working' | 'done' | 'error'; url?: string; message?: string };
 
-const LABEL: Record<Service, string> = { spotify: 'Spotify', apple: 'Apple Music' };
+const LABEL: Record<Service, string> = { spotify: 'Spotify' };
 
 interface Props {
   prompt: string;
@@ -19,7 +18,6 @@ interface Props {
 export default function SaveButtons({ prompt, tracks, autoStartSpotify }: Props) {
   const [state, setState] = useState<Record<Service, State>>({
     spotify: { status: 'idle' },
-    apple: { status: 'idle' },
   });
   const started = useRef(false);
 
@@ -33,11 +31,9 @@ export default function SaveButtons({ prompt, tracks, autoStartSpotify }: Props)
       let url: string;
       if (USE_FIXTURES) {
         await sleep(900);
-        url = service === 'spotify' ? 'https://open.spotify.com' : 'https://music.apple.com';
-      } else if (service === 'spotify') {
-        url = await createSpotifyPlaylist(name, description, tracks);
+        url = 'https://open.spotify.com';
       } else {
-        url = await createAppleMusicPlaylist(name, description, tracks);
+        url = await createSpotifyPlaylist(name, description, tracks);
       }
       set(service, { status: 'done', url });
     } catch (err) {
@@ -59,7 +55,7 @@ export default function SaveButtons({ prompt, tracks, autoStartSpotify }: Props)
 
   return (
     <div className="save">
-      {(['spotify', 'apple'] as Service[]).map((s) => {
+      {(['spotify'] as Service[]).map((s) => {
         const st = state[s];
         return (
           <div key={s} className="save-item">

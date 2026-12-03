@@ -8,16 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import apple_music, fixtures, spotify
+from . import fixtures, spotify
 from .config import settings
 from .db import get_pool
 from .embeddings import get_embedder
 from .schemas import (
-    AppleMusicToken,
     PlaylistRequest,
     PlaylistResponse,
-    ResolveRequest,
-    ResolveResponse,
     SavePlaylistRequest,
     SavePlaylistResponse,
     Track,
@@ -115,28 +112,3 @@ def save_spotify_playlist(req: SavePlaylistRequest, request: Request) -> SavePla
     except (spotify.SpotifyError, httpx.HTTPError) as e:
         raise HTTPException(502, str(e)) from e
     return SavePlaylistResponse(url=url)
-
-
-def _apple_token() -> str:
-    try:
-        return apple_music.developer_token()
-    except apple_music.AppleMusicNotConfigured:
-        raise HTTPException(
-            503, "Apple Music is not configured: set APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY."
-        ) from None
-
-
-@app.get("/api/apple-music/token", response_model=AppleMusicToken)
-def apple_music_token() -> AppleMusicToken:
-    return AppleMusicToken(token=_apple_token(), storefront=settings.apple_storefront)
-
-
-@app.post("/api/apple-music/resolve", response_model=ResolveResponse, response_model_by_alias=True)
-def apple_music_resolve(req: ResolveRequest) -> ResolveResponse:
-    _apple_token()
-    try:
-        found = apple_music.resolve_songs([(t.title, t.artist) for t in req.tracks])
-    except httpx.HTTPError as e:
-        raise HTTPException(502, "Apple Music could not be reached.") from e
-    ids = [i for i in found if i]
-    return ResolveResponse(song_ids=ids, missing=len(found) - len(ids))

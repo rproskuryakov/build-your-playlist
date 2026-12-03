@@ -30,22 +30,3 @@ class SavePlaylistRequest(BaseModel):
 
 class SavePlaylistResponse(BaseModel):
     url: str
-
-
-class TrackRef(BaseModel):
-    title: str = Field(max_length=300)
-    artist: str = Field(max_length=300)
-
-
-class ResolveRequest(BaseModel):
-    tracks: list[TrackRef] = Field(min_length=1, max_length=100)
-
-
-class ResolveResponse(BaseModel):
-    song_ids: list[str] = Field(serialization_alias="songIds")
-    missing: int
-
-
-class AppleMusicToken(BaseModel):
-    token: str
-    storefront: str
