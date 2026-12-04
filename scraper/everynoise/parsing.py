@@ -148,9 +148,25 @@ def parse_artist_profile(response) -> dict | None:
                 "tracks": tracks,
             }
         )
+    related = []
+    for box in response.css("td.falcell div.falbox"):
+        rm = PROFILE_ID_RE.search(box.css("div.falname a::attr(href)").get() or "")
+        if not rm:
+            continue
+        fm = FOLLOWERS_RE.match((box.css("div.note::text").get() or "").strip())
+        related.append(
+            {
+                "spotify_id": rm.group(1),
+                "name": box.css("div.falname a::text").get(),
+                "followers": int(fm.group(1).replace(",", "")) if fm else None,
+                "genres": box.css("div.genres a::text").getall(),
+            }
+        )
     return {
         "spotify_id": m.group(1),
         "name": cell.css("div.title a::text").get(),
         "followers": followers,
+        "genres": cell.css("div.genres a::text").getall(),
         "releases": releases,
+        "fans_also_like": related,
     }

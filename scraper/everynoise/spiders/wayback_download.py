@@ -15,6 +15,7 @@ SNAPSHOT_RE = re.compile(r"web\.archive\.org/web/(\d{14})id_/")
 PREFIX = "everynoise/wayback/"
 INDEX_PREFIX = PREFIX + "index/"
 CDX_RETRIES = 10  # the CDX server often answers 503 or a "Temporarily Offline" page
+CANDIDATES = 4  # captures kept per page, newest first: the chosen one plus fallbacks
 TRUE = ("1", "true", "yes")
 
 
@@ -24,8 +25,17 @@ class Kind:
     url_prefix: str  # what to ask the CDX index for
     key_re: re.Pattern  # pulls the page name out of an archived URL; no match = skip
     until: str | None  # latest capture timestamp to accept
-    marker: bytes  # a saved page must contain this
+    marker: bytes  # a capture without this is unusable; the next older one is tried
+    # A capture without this is usable but poor (e.g. a profile with no releases): older
+    # captures are tried first, and it is kept only if none is better.
+    weak_unless: bytes | None
     r2_prefix: str
+
+    def quality(self, body: bytes) -> int:
+        """2 good, 1 weak, 0 unusable."""
+        if self.marker not in body:
+            return 0
+        return 1 if self.weak_unless and self.weak_unless not in body else 2
 
     def r2_key(self, name: str) -> str:
         return f"{self.r2_prefix}{name}.gz"
@@ -48,17 +58,20 @@ KINDS = {
         key_re=re.compile(r"everynoise\.com(?::\d+)?/(engenremap(?:-[^/?#]+)?\.html)$"),
         until=None,
         marker=b"Every Noise at Once",
+        weak_unless=None,
         r2_prefix=PREFIX + "genre_pages/",
     ),
     # Artist profiles with the discography. From 2024 the page was rendered in the
-    # browser from the Spotify API, so later captures hold no tracks. Only the plain
-    # `?id=<artist id>` URL is used, not variants such as `&hide=album`.
+    # browser from the Spotify API, so later captures hold no tracks; about 1% of
+    # earlier captures are that browser-rendered shell too, and a few list no releases
+    # at all. Only the plain `?id=<artist id>` URL is used, not `&hide=album` etc.
     "artists": Kind(
         name="artists",
         url_prefix="everynoise.com/artistprofile.cgi",
         key_re=re.compile(r"/artistprofile\.cgi\?id=([0-9A-Za-z]{22})$"),
         until="20231231235959",
-        marker=b"discocell",
+        marker=b'<div class=title><a href="spotify:artist:',  # server-rendered, not the shell
+        weak_unless=b'class="albumbox',
         r2_prefix=PREFIX + "artist_profiles/",
     ),
 }
@@ -67,16 +80,20 @@ KINDS = {
 class WaybackDownloadSpider(scrapy.Spider):
     """Copies everynoise pages from the Wayback Machine into R2, in two steps.
 
-    1. Index: read the Wayback CDX index of captures, keep the newest capture with
+    1. Index: read the Wayback CDX index of captures, keep the newest few captures with
        status 200 per page (artist profiles: up to the end of 2023), and save to R2
-       `everynoise/wayback/index/<kind>/chosen.jsonl.gz` (one line per page) plus the
-       raw index pages under `index/<kind>/cdx/`. `-a index_only=1` stops here.
-    2. Download: fetch each chosen capture and store it gzipped under
+       `everynoise/wayback/index/<kind>/chosen.jsonl.gz` (one line per page, newest
+       capture first, older ones under "older") plus the raw index pages under
+       `index/<kind>/cdx/`. `-a index_only=1` stops here.
+    2. Download: fetch each page's newest capture; if it is unusable or poor (see
+       `Kind.quality`), try the older ones. Store the best gzipped under
        `everynoise/wayback/<genre_pages|artist_profiles>/`, with the capture timestamp
        and URL as object metadata.
 
-    A run reuses the index already in R2 (`-a refresh_index=1` reads it again) and skips
-    pages already stored, so it can be interrupted and resumed.
+    A run reuses the index already in R2 and skips pages already stored, so it can be
+    interrupted and resumed. `-a refresh_index=archive` reads the index from the
+    Wayback Machine again; `-a refresh_index=r2` rebuilds it from the raw index pages
+    already in R2, without asking the archive.
     `-a what=genres|artists|all` (default all); `-a limit=N` caps downloads per kind.
     """
 
@@ -109,9 +126,11 @@ class WaybackDownloadSpider(scrapy.Spider):
         self.kinds = list(KINDS.values()) if what == "all" else [KINDS[what]]
         self.limit = int(limit) if limit else None
         self.index_only = index_only.lower() in TRUE
-        self.refresh_index = refresh_index.lower() in TRUE
-        # kind name -> page name -> {"timestamp", "url", "length"}, newest accepted capture
-        self.captures: dict[str, dict[str, dict]] = {k.name: {} for k in self.kinds}
+        if refresh_index not in ("", "archive", "r2"):
+            raise ValueError(f"refresh_index must be 'archive' or 'r2', not {refresh_index!r}")
+        self.refresh_index = refresh_index
+        # kind name -> page name -> captures {"timestamp", "url", "length"}, newest first
+        self.captures: dict[str, dict[str, list[dict]]] = {k.name: {} for k in self.kinds}
         self.indexing: list[Kind] = []
         self.cdx_pending = 0  # page-count requests, then index pages
         self.scheduled = False
@@ -132,6 +151,12 @@ class WaybackDownloadSpider(scrapy.Spider):
                 self.logger.info("%s: index loaded from R2, %d pages", kind.name, len(self.captures[kind.name]))
                 continue
             self.indexing.append(kind)
+            if self.refresh_index == "r2":
+                raw = sorted(k for k in self.stored if k.startswith(kind.raw_index_prefix))
+                for key in raw:
+                    self.add_captures(kind, self.store.get_bytes(key).decode())
+                self.logger.info("%s: index rebuilt from %d raw pages in R2", kind.name, len(raw))
+                continue
             self.cdx_pending += 1
             # The page count must be asked for without fl/filter/to, or the answer is "- -".
             yield self.cdx_request(
@@ -173,8 +198,14 @@ class WaybackDownloadSpider(scrapy.Spider):
             yield from self.retry_cdx(response.request, "HTML instead of index lines")
             return
         self.store.put_bytes(f"{kind.raw_index_prefix}page-{page:05d}.txt.gz", response.body, "text/plain")
-        best = self.captures[kind.name]
-        for line in response.text.splitlines():
+        self.add_captures(kind, response.text)
+        self.cdx_pending -= 1
+        self.crawler.stats.inc_value(f"wayback/{kind.name}/cdx_pages")
+
+    def add_captures(self, kind: Kind, index_text: str) -> None:
+        """Merge CDX lines (`original timestamp length`) into the newest-first candidates."""
+        pages = self.captures[kind.name]
+        for line in index_text.splitlines():
             parts = line.split(" ")
             if len(parts) != 3:
                 continue
@@ -182,11 +213,12 @@ class WaybackDownloadSpider(scrapy.Spider):
             m = kind.key_re.search(url)
             if not m or (kind.until and ts > kind.until):
                 continue
-            name = m.group(1)
-            if name not in best or ts > best[name]["timestamp"]:
-                best[name] = {"timestamp": ts, "url": url, "length": int(length) if length.isdigit() else None}
-        self.cdx_pending -= 1
-        self.crawler.stats.inc_value(f"wayback/{kind.name}/cdx_pages")
+            found = pages.setdefault(m.group(1), [])
+            if any(c["timestamp"] == ts for c in found):  # the same capture via http and https
+                continue
+            found.append({"timestamp": ts, "url": url, "length": int(length) if length.isdigit() else None})
+            found.sort(key=lambda c: c["timestamp"], reverse=True)
+            del found[CANDIDATES:]
 
     def retry_cdx(self, request: scrapy.Request, why: str):
         attempt = request.meta.get("cdx_attempt", 1)
@@ -204,9 +236,11 @@ class WaybackDownloadSpider(scrapy.Spider):
 
     def save_chosen(self, kind: Kind) -> None:
         chosen = self.captures[kind.name]
-        lines = "".join(json.dumps({"name": n, **c}) + "\n" for n, c in sorted(chosen.items()))
+        lines = "".join(
+            json.dumps({"name": n, **found[0], "older": found[1:]}) + "\n" for n, found in sorted(chosen.items())
+        )
         self.store.put_bytes(kind.chosen_key, lines.encode(), "application/x-ndjson")
-        archived = sum(c["length"] or 0 for c in chosen.values())
+        archived = sum(found[0]["length"] or 0 for found in chosen.values())
         self.logger.info(
             "%s: index saved to R2, %d pages, %.2f GB as archived (compressed)",
             kind.name,
@@ -214,12 +248,12 @@ class WaybackDownloadSpider(scrapy.Spider):
             archived / 1e9,
         )
 
-    def load_chosen(self, kind: Kind) -> dict[str, dict]:
-        data = self.store.get_bytes(kind.chosen_key)
+    def load_chosen(self, kind: Kind) -> dict[str, list[dict]]:
         out = {}
-        for line in data.decode().splitlines():
+        for line in self.store.get_bytes(kind.chosen_key).decode().splitlines():
             row = json.loads(line)
-            out[row.pop("name")] = row
+            name, older = row.pop("name"), row.pop("older", [])
+            out[name] = [row, *older]
         return out
 
     # --- step 2: downloads ---------------------------------------------------------
@@ -243,33 +277,56 @@ class WaybackDownloadSpider(scrapy.Spider):
             if self.limit is not None:
                 todo = todo[: self.limit]
             self.logger.info("%s: %d pages with a usable capture, %d to download", kind.name, len(chosen), len(todo))
-            for name, capture in todo:
-                self.crawler.engine.crawl(
-                    scrapy.Request(
-                        f"{WAYBACK}{capture['timestamp']}id_/{capture['url']}",
-                        callback=self.parse_capture,
-                        errback=self.on_error,
-                        cb_kwargs={"kind": kind, "name": name},
-                    )
-                )
+            for name, found in todo:
+                self.crawler.engine.crawl(self.capture_request(kind, name, found))
             total += len(todo)
         if total:
             raise DontCloseSpider
 
-    def parse_capture(self, response, kind: Kind, name: str):
-        if kind.marker not in response.body:
-            self.crawler.stats.inc_value(f"wayback/{kind.name}/rejected")
-            self.logger.warning("Not saved, page lacks %r: %s", kind.marker, response.url)
+    def capture_request(self, kind: Kind, name: str, candidates: list[dict], weak: dict | None = None):
+        capture = candidates[0]
+        return scrapy.Request(
+            f"{WAYBACK}{capture['timestamp']}id_/{capture['url']}",
+            callback=self.parse_capture,
+            errback=self.on_capture_error,
+            cb_kwargs={"kind": kind, "name": name, "candidates": candidates, "weak": weak},
+        )
+
+    def parse_capture(self, response, kind: Kind, name: str, candidates: list[dict], weak: dict | None):
+        quality = kind.quality(response.body)
+        if quality == 2:
+            self.save(kind, name, response.body, response.url)
             return
-        snapshot = m.group(1) if (m := SNAPSHOT_RE.search(response.url)) else None
+        stats = self.crawler.stats
+        stats.inc_value(f"wayback/{kind.name}/{'weak' if quality else 'unusable'}_captures")
+        if quality == 1 and weak is None:
+            weak = {"body": response.body, "url": response.url}
+        yield from self.next_candidate(kind, name, candidates, weak)
+
+    def on_capture_error(self, failure):
+        self.crawler.stats.inc_value("wayback/failed")
+        self.logger.warning("Failed %s: %r", failure.request.url, failure.value)
+        kw = failure.request.cb_kwargs
+        for request in self.next_candidate(kw["kind"], kw["name"], kw["candidates"], kw["weak"]):
+            self.crawler.engine.crawl(request)
+
+    def next_candidate(self, kind: Kind, name: str, candidates: list[dict], weak: dict | None):
+        """Try the next older capture, or settle for the best one seen."""
+        if len(candidates) > 1:
+            yield self.capture_request(kind, name, candidates[1:], weak)
+        elif weak:
+            self.save(kind, name, weak["body"], weak["url"])
+            self.crawler.stats.inc_value(f"wayback/{kind.name}/saved_weak")
+        else:
+            self.crawler.stats.inc_value(f"wayback/{kind.name}/no_usable_capture")
+            self.logger.warning("No usable capture of %s %s", kind.name, name)
+
+    def save(self, kind: Kind, name: str, body: bytes, url: str) -> None:
+        snapshot = m.group(1) if (m := SNAPSHOT_RE.search(url)) else None
         key = kind.r2_key(name)
-        size = self.store.put_html(key, response.body, snapshot=snapshot, source=response.url)
+        size = self.store.put_html(key, body, snapshot=snapshot, source=url)
         self.stored.add(key)
         stats = self.crawler.stats
         stats.inc_value(f"wayback/{kind.name}/saved")
-        stats.inc_value(f"wayback/{kind.name}/raw_bytes", len(response.body))
+        stats.inc_value(f"wayback/{kind.name}/raw_bytes", len(body))
         stats.inc_value(f"wayback/{kind.name}/stored_bytes", size)
-
-    def on_error(self, failure):
-        self.crawler.stats.inc_value("wayback/failed")
-        self.logger.warning("Failed %s: %r", failure.request.url, failure.value)

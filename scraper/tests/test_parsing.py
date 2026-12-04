@@ -58,3 +58,17 @@ def test_capture_keys_accept_only_plain_pages():
     assert artists.search(f"https://everynoise.com/artistprofile.cgi?id={aid}").group(1) == aid
     assert not artists.search(f"https://everynoise.com/artistprofile.cgi?id={aid}&hide=album")
     assert not artists.search("https://everynoise.com/artistprofile.cgi?id=label%3AFoo")
+
+
+def test_artist_profile_has_genres_and_fans_also_like():
+    profile = parse_artist_profile(response("artist_profile_2023.html"))
+    assert profile["name"] == "Van T.K." and profile["followers"] == 156
+    assert profile["genres"] == ["eurobeat", "super eurobeat"]
+    assert [r["type"] for r in profile["releases"]] == ["album", "appears_on"]
+    assert profile["releases"][0]["tracks"][0]["spotify_id"] == "13wAs86CihF4YG0m58O3Sr"
+    assert profile["fans_also_like"] == [
+        {"spotify_id": "6TLI4UASfWbqW3Zawc5A3S", "name": "Aleky", "followers": 216,
+         "genres": ["eurobeat", "super eurobeat"]},
+        {"spotify_id": "2SiVSwz07EZovq9rtBTXn2", "name": "Vanessa", "followers": 99,
+         "genres": ["super eurobeat"]},
+    ]
