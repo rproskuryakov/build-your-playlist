@@ -1,3 +1,11 @@
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# R2 credentials and the like live in the repo-root .env (gitignored); scraper/.env overrides it.
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
 # Scrapy settings for everynoise project
 #
 # For simplicity, this file contains only settings considered important or

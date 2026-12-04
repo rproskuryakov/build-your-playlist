@@ -1,4 +1,3 @@
-import re
 from collections.abc import Iterator
 from typing import ClassVar
 
@@ -7,14 +6,7 @@ from scrapy.spidermiddlewares.httperror import HttpError
 
 from everynoise.failed_pages import FailedPageStore
 from everynoise.items import GenreItem
-
-PLAYX_RE = re.compile(r'playx\("([^"]+)",\s*"([^"]*)"')
-EXAMPLE_RE = re.compile(r'^e\.g\. (?P<artist>.*?) "(?P<track>.*)"$')
-
-
-def _px(style: str, prop: str) -> int | None:
-    m = re.search(rf"{prop}:\s*(\d+)px", style)
-    return int(m.group(1)) if m else None
+from everynoise.parsing import parse_entry
 
 
 class GenresSpider(scrapy.Spider):
@@ -32,7 +24,7 @@ class GenresSpider(scrapy.Spider):
         self.retry_failed = retry_failed.lower() in ("1", "true", "yes")
         self.failed = None
 
-    def start_requests(self):
+    async def start(self):
         self.failed = FailedPageStore.from_settings(self.settings)
         urls = self.failed.pending() if self.retry_failed else self.start_urls
         for url in urls:
@@ -47,22 +39,17 @@ class GenresSpider(scrapy.Spider):
     def parse(self, response) -> Iterator[GenreItem]:
         self.failed.resolve(response.url)
         for div in response.css("div.genre"):
-            onclick = div.attrib.get("onclick", "")
-            m = PLAYX_RE.search(onclick)
-            if not m:
+            entry = parse_entry(div)
+            if not entry:
                 continue
-            style = div.attrib.get("style", "")
-            ex = EXAMPLE_RE.match(div.attrib.get("title", ""))
-            size = re.search(r"font-size:\s*(\d+)%", style)
-            color = re.search(r"color:\s*(#[0-9a-fA-F]{3,6})", style)
             yield GenreItem(
-                name=m.group(2),
-                spotify_id=m.group(1),
-                example_artist=ex["artist"] if ex else None,
-                example_track=ex["track"] if ex else None,
-                preview_url=div.attrib.get("preview_url"),
-                x=_px(style, "left"),
-                y=_px(style, "top"),
-                font_size_pct=int(size.group(1)) if size else None,
-                color=color.group(1) if color else None,
+                name=entry["label"],
+                spotify_id=entry["track_spotify_id"],
+                example_artist=entry["example_artist"],
+                example_track=entry["example_track"],
+                preview_url=entry["preview_url"],
+                x=entry["x"],
+                y=entry["y"],
+                font_size_pct=entry["font_size_pct"],
+                color=entry["color"],
             )

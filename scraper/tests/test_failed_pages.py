@@ -30,8 +30,8 @@ def test_mongo_pipeline_upserts_by_name():
     from everynoise.pipelines import MongoPipeline
 
     p = MongoPipeline("mongodb://unused", "t")
-    p.col = mongomock.MongoClient()["t"]["genres"]
+    p.db = mongomock.MongoClient()["t"]
     p.process_item({"name": "pop", "x": 1}, None)
     p.process_item({"name": "pop", "x": 2}, None)
-    docs = list(p.col.find())
+    docs = list(p.db["genres"].find())
     assert len(docs) == 1 and docs[0]["x"] == 2

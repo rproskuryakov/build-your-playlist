@@ -33,6 +33,9 @@ Cloudflare (`frontend/`): the static Astro build is served by Cloudflare static 
 Scraper (`scraper/`, Scrapy + uv):
 - `uv run scrapy crawl genres -O out.json`: parse the everynoise.com genre map. `ROBOTS_TXT_OBEY` is on, and scraped genres are upserted into MongoDB (`scraper.genres`) by `MongoPipeline`.
 - Pages that error are recorded in MongoDB (`scraper.failed_pages`, via `everynoise/failed_pages.py`) and retried with `uv run scrapy crawl genres -a retry_failed=1`. Start it with `docker compose up mongo`. `uv run pytest` runs the tests.
+- Scrapy 2.20 calls only `async def start()`; a spider with just `start_requests()` crawls nothing.
+- `uv run scrapy crawl wayback_download` copies everynoise pages from the Wayback Machine into R2 (`R2_*` in the repo-root `.env`, loaded by `settings.py`), gzipped under `everynoise/wayback/`. It reads the CDX index first and saves it to `index/<kind>/` (`-a index_only=1` stops there); later runs reuse that index and skip stored pages. Genre pages use their newest capture. Artist profiles (`artistprofile.cgi?id=`) use their newest capture up to 2023, since from 2024 the page loaded its discography in the browser and captures hold no tracks. `everynoise/parsing.py` parses both kinds.
+- The live everynoise.com answers even a browser user agent with a Cloudflare 403 now.
 - everynoise.com answers Scrapy's default user agent with a Cloudflare 403, so `USER_AGENT` in `settings.py` is a browser-like string. The data is used for playlist lookup only, not for AI training (the site's `robots.txt` carries `ai-train=no`).
 
 ETL (`etl/`, uv): `uv run python -m etl_genres.sync` upserts `scraper.genres` from MongoDB into the Postgres `genres` table. `uv run pytest` runs the tests, which cover only the mapping and the SQL text, not a live Postgres.
