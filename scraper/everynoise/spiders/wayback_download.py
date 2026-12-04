@@ -7,6 +7,7 @@ import scrapy
 from scrapy import signals
 from scrapy.exceptions import DontCloseSpider
 
+from everynoise.priority import load_priority
 from everynoise.r2 import R2Store
 
 WAYBACK = "https://web.archive.org/web/"
@@ -95,6 +96,8 @@ class WaybackDownloadSpider(scrapy.Spider):
     Wayback Machine again; `-a refresh_index=r2` rebuilds it from the raw index pages
     already in R2, without asking the archive.
     `-a what=genres|artists|all` (default all); `-a limit=N` caps downloads per kind.
+    `-a order=priority` downloads artists in the order ranked by `everynoise.priority`
+    (most genre pages first), then any unranked ones.
     """
 
     name = "wayback_download"
@@ -118,6 +121,7 @@ class WaybackDownloadSpider(scrapy.Spider):
         limit: str = "",
         index_only: str = "",
         refresh_index: str = "",
+        order: str = "",
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -129,6 +133,9 @@ class WaybackDownloadSpider(scrapy.Spider):
         if refresh_index not in ("", "archive", "r2"):
             raise ValueError(f"refresh_index must be 'archive' or 'r2', not {refresh_index!r}")
         self.refresh_index = refresh_index
+        if order not in ("", "priority"):
+            raise ValueError(f"order must be 'priority', not {order!r}")
+        self.order = order
         # kind name -> page name -> captures {"timestamp", "url", "length"}, newest first
         self.captures: dict[str, dict[str, list[dict]]] = {k.name: {} for k in self.kinds}
         self.indexing: list[Kind] = []
@@ -274,6 +281,9 @@ class WaybackDownloadSpider(scrapy.Spider):
         for kind in self.kinds:
             chosen = self.captures[kind.name]
             todo = [(n, c) for n, c in sorted(chosen.items()) if kind.r2_key(n) not in self.stored]
+            if self.order == "priority" and kind.name == "artists":
+                position = {name: i for i, name in enumerate(load_priority(self.store))}
+                todo.sort(key=lambda item: position.get(item[0], len(position)))
             if self.limit is not None:
                 todo = todo[: self.limit]
             self.logger.info("%s: %d pages with a usable capture, %d to download", kind.name, len(chosen), len(todo))

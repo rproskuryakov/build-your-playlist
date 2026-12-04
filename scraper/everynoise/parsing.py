@@ -11,7 +11,7 @@ import re
 PLAYX_RE = re.compile(r'playx\("([^"]+)",\s*"([^"]*)"')
 EXAMPLE_RE = re.compile(r'^e\.g\. (?P<artist>.*?) "(?P<track>.*)"$')
 TITLE_RE = re.compile(r"^Every Noise at Once - (?P<genre>.+)$")
-ARTIST_ID_RE = re.compile(r"artistprofile\.cgi\?id=([0-9A-Za-z]+)")
+ARTIST_ID_RE = re.compile(r"artistprofile\.(?:cgi|html)\?id=([0-9A-Za-z]{22})")
 
 
 def _px(style: str, prop: str) -> int | None:
