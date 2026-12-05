@@ -46,6 +46,15 @@ class R2Store:
     def put_html(self, key: str, body: bytes, **metadata: str | None) -> int:
         return self.put_bytes(key, body, "text/html; charset=utf-8", **metadata)
 
+    def put_gzipped_file(self, key: str, path, content_type: str) -> None:
+        """Upload a file that is already gzipped (for outputs too big to build in memory)."""
+        self.s3.upload_file(str(path), self.bucket, key, ExtraArgs={"ContentType": content_type})
+
+    def get(self, key: str) -> tuple[bytes, dict[str, str]]:
+        """The decompressed body stored under `key`, and its metadata."""
+        obj = self.s3.get_object(Bucket=self.bucket, Key=key)
+        return gzip.decompress(obj["Body"].read()), obj.get("Metadata", {})
+
     def get_bytes(self, key: str) -> bytes:
         """The decompressed body stored under `key`."""
         return gzip.decompress(self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read())

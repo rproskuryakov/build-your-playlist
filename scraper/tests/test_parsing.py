@@ -76,14 +76,14 @@ def test_artist_profile_has_genres_and_fans_also_like():
 
 def test_genre_page_accepts_the_newer_artistprofile_html_links():
     body = (
-        '<html><head><title>Every Noise at Once - detroit house</title></head><body>'
-        '<div id=item1 preview_url="https://p.scdn.co/mp3-preview/x" class="genre scanme" '
-        'style="color: #d67661; top: 100px; left: 329px; font-size: 160%" '
-        'onclick="playx(&quot;5sJiLlgQKBL81QCTOkoLB5&quot;, &quot;Inner City&quot;, this);" '
-        'title="e.g. Inner City &quot;Good Life&quot;">Inner City'
-        '<a class=navlink href="artistprofile.html?id=0vUJ3QLN3MlRfjOc2LjGWp">&raquo;</a> </div>'
-        "</body></html>"
-    ).encode()
+        b'<html><head><title>Every Noise at Once - detroit house</title></head><body>'
+        b'<div id=item1 preview_url="https://p.scdn.co/mp3-preview/x" class="genre scanme" '
+        b'style="color: #d67661; top: 100px; left: 329px; font-size: 160%" '
+        b'onclick="playx(&quot;5sJiLlgQKBL81QCTOkoLB5&quot;, &quot;Inner City&quot;, this);" '
+        b'title="e.g. Inner City &quot;Good Life&quot;">Inner City'
+        b'<a class=navlink href="artistprofile.html?id=0vUJ3QLN3MlRfjOc2LjGWp">&raquo;</a> </div>'
+        b"</body></html>"
+    )
     [track] = parse_genre_page(HtmlResponse("https://x", body=body, encoding="utf-8"))
     assert track["artist_spotify_id"] == "0vUJ3QLN3MlRfjOc2LjGWp"
     assert track["spotify_id"] == "5sJiLlgQKBL81QCTOkoLB5" and track["title"] == "Good Life"
