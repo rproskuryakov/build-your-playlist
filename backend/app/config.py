@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://127.0.0.1:4321", "http://localhost:4321"]
     frontend_url: str = "http://127.0.0.1:4321"
 
+    # Gemini turns the prompt into genres, artists and moods (app/prompt_parser.py).
+    # Without a key, /api/playlists falls back to full-text search on the prompt.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_s: float = 15.0
+
     # Off: /api/playlists uses full-text search only. On: hybrid search, which needs every
     # track embedded by app.index_tracks and loads the embedding model.
     semantic_search: bool = False
