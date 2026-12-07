@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-`frontend/`, `backend/` and `scraper/` are scaffolded. The database schema is not, and `POST /api/playlists` is a stub that returns no tracks.
+`frontend/`, `backend/` and `scraper/` are scaffolded. A local Postgres can be filled with tracks from R2 (see ETL below).
 
 ## Commands
 
@@ -40,7 +40,9 @@ Scraper (`scraper/`, Scrapy + uv):
 - The live everynoise.com answers even a browser user agent with a Cloudflare 403 now.
 - everynoise.com answers Scrapy's default user agent with a Cloudflare 403, so `USER_AGENT` in `settings.py` is a browser-like string. The data is used for playlist lookup only, not for AI training (the site's `robots.txt` carries `ai-train=no`).
 
-ETL (`etl/`, uv): `uv run python -m etl_genres.sync` upserts `scraper.genres` from MongoDB into the Postgres `genres` table. `uv run pytest` runs the tests, which cover only the mapping and the SQL text, not a live Postgres.
+ETL (`etl/`, uv): `uv run python -m etl_genres.sync` upserts `scraper.genres` from MongoDB into the Postgres `genres` table. `uv run python -m etl_tracks.load` downloads `everynoise/parsed/artist_profiles.jsonl.gz` from R2 (or reads `--file <path>`) and upserts it into `tracks` (about 1.17M rows, a minute): each artist's own tracks with the artist's genres, one per song title, skipping `appears_on` releases. Changed tracks get their embedding cleared. `uv run pytest` runs the tests, which cover only the mapping and the SQL text, not a live Postgres.
+
+Local data: `docker compose up -d db` (pulling the image is slow here), then `etl_tracks.load`, then `uv run python -m app.index_tracks` in `backend/`: about 150 tracks/s on this Mac's CPU, so over two hours for all of them; it resumes where it stopped. For a bulk run, drop `tracks_embedding_idx` first (updating the HNSW index on every write cuts throughput by more than half) and recreate it from `db/migrations/0002_tracks.sql` afterwards, with `SET maintenance_work_mem = '2GB'`.
 
 ## Project
 
@@ -55,7 +57,7 @@ A small website that builds a music playlist from a natural-language (AI) prompt
 - **Search** (`backend/app/search.py`): `POST /api/playlists` embeds the prompt locally (fastembed, `BAAI/bge-small-en-v1.5`, 384 dims) and runs one SQL query that fuses pgvector cosine search and Postgres full-text search with reciprocal rank fusion. The embedding dimension is fixed in `db/migrations/0002_tracks.sql` (`vector(384)`), so changing the model means a migration and re-embedding.
 - **Spotify** (`backend/app/spotify.py`): creating a playlist needs the user's login (Authorization Code flow), because the app's client credentials cannot write to a user's account. The token lives in the signed session cookie. The flow is `GET /api/spotify/login`, then `/callback`, then `POST /api/spotify/playlists`, which answers 401 with a `login_url` when there is no valid token.
 - **Save buttons** (`frontend/src/components/SaveButtons.tsx`): "Save to Spotify" calls the backend, and on a 401 it stashes the playlist in `sessionStorage`, sends the user through Spotify login, and finishes saving when they return with `?spotify=connected`. "Save to Apple Music" runs in the browser: MusicKit JS signs the user in, the backend (`app/apple_music.py`) supplies the developer token and matches tracks to catalog song ids by artist and title, and the playlist is created in the user's library. It needs `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`.
-- **Tracks table**: `tracks` (migration 0002) is searched by the backend, but nothing populates it yet. It needs a loader, presumably from the Spotify API using artist ids from the scraped data, and then `app.index_tracks`.
+- **Tracks table**: `tracks` (migration 0002) is searched by the backend and filled by `etl/etl_tracks` from the everynoise artist profiles, then embedded by `app.index_tracks`. `popularity` is left NULL: the profiles carry artist follower counts, not track popularity.
 - **Database**: Postgres with pgvector (the `pgvector/pgvector` image in `docker-compose.yml`), with an initial `genres` table in `db/migrations`. The backend reads only from Postgres. The scraper never writes to it: the separate `etl/` process copies genres from MongoDB (`scraper.genres`) into Postgres, so MongoDB document fields and the Postgres columns must be kept in step.
 
 ## Conventions to establish

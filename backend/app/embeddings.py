@@ -3,6 +3,8 @@ from typing import Protocol
 
 from .config import settings
 
+PARALLEL_MIN = 1024  # below this, starting worker processes costs more than it saves
+
 
 class Embedder(Protocol):
     def embed_query(self, text: str) -> list[float]: ...
@@ -21,7 +23,15 @@ class FastEmbedEmbedder:
         return next(iter(self.model.query_embed(text))).tolist()
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        return [v.tolist() for v in self.model.embed(texts)]
+        # Batches are padded to their longest text, so embed in length order (about a third
+        # faster), and spread large inputs over all cores. Results come back in input order.
+        order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+        parallel = 0 if len(texts) >= PARALLEL_MIN else None
+        vectors = self.model.embed([texts[i] for i in order], batch_size=64, parallel=parallel)
+        out: list[list[float]] = [[] for _ in texts]
+        for i, v in zip(order, vectors, strict=True):
+            out[i] = v.tolist()
+        return out
 
 
 @lru_cache

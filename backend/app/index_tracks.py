@@ -7,20 +7,23 @@ from psycopg import connect
 from .config import settings
 from .embeddings import get_embedder, track_document
 
-BATCH = 64
+BATCH = 8192  # large, so embed_documents spreads it over all cores
 
 
 def main() -> None:
     embedder = get_embedder()
     with connect(settings.database_url) as conn:
         register_vector(conn)
-        total = 0
+        total = last_id = 0
         while True:
+            # Page by id rather than rescanning from the start: the table can hold millions of rows.
             rows = conn.execute(
-                "SELECT id, title, artist, genres FROM tracks WHERE embedding IS NULL ORDER BY id LIMIT %s", (BATCH,)
+                "SELECT id, title, artist, genres FROM tracks WHERE embedding IS NULL AND id > %s ORDER BY id LIMIT %s",
+                (last_id, BATCH),
             ).fetchall()
             if not rows:
                 break
+            last_id = rows[-1][0]
             vectors = embedder.embed_documents([track_document(t, a, g) for _, t, a, g in rows])
             conn.cursor().executemany(
                 "UPDATE tracks SET embedding = %s WHERE id = %s",
@@ -28,6 +31,7 @@ def main() -> None:
             )
             conn.commit()
             total += len(rows)
+            print(f"  {total} embedded", flush=True)
         print(f"Embedded {total} tracks")
 
 
