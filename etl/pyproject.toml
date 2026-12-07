@@ -12,6 +12,9 @@ dependencies = [
 ]
 
 [dependency-groups]
+audio = [
+    "essentia-tensorflow>=2.1b6.dev1438",
+]
 dev = [
     "mongomock>=4.3.0",
     "pytest>=9.2.0",
