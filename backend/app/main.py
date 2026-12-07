@@ -67,7 +67,7 @@ def get_searcher() -> Searcher:
 
     def run(prompt: str, limit: int) -> list[dict]:
         with get_pool().connection() as conn:
-            return search_tracks(conn, get_embedder(), prompt, limit)
+            return search_tracks(conn, prompt, limit, get_embedder() if settings.semantic_search else None)
 
     return run
 

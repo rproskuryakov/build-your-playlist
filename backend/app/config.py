@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://127.0.0.1:4321", "http://localhost:4321"]
     frontend_url: str = "http://127.0.0.1:4321"
 
+    # Off: /api/playlists uses full-text search only. On: hybrid search, which needs every
+    # track embedded by app.index_tracks and loads the embedding model.
+    semantic_search: bool = False
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384  # keep in step with vector(384) in db/migrations/0002_tracks.sql
 
