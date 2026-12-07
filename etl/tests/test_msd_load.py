@@ -22,6 +22,7 @@ CATALOG = [
     ("sp2", "Beatles", "Help!", "A1"),
     ("sp3", "Sigur Rós", "Hoppípolla", "A2"),
     ("sp4", "Nobody", "Not In MSD", "A3"),
+    ("sp5", "The Beatles", "Help! - Remastered 2009", "A1"),
 ]
 
 SONGS = [
@@ -60,11 +61,11 @@ def matched(tmp_path):
 
 def test_features_match_by_normalized_artist_and_title(tmp_path):
     matches, features = matched(tmp_path)
-    assert [f["spotify_id"] for f in features] == ["sp1", "sp2", "sp3"]
+    assert [f["spotify_id"] for f in features] == ["sp1", "sp2", "sp5", "sp3"]
     first = features[0]
     assert set(first) == set(FEATURE_COLUMNS)
     assert first["msd_track_id"] == "TR1" and first["tempo"] == 72.0 and first["year"] == 1970
-    assert matches.track == {"TR1": "sp1", "TR1b": "sp1", "TR2": "sp2", "TR3": "sp3"}
+    assert matches.track == {"TR1": ["sp1"], "TR1b": ["sp1"], "TR2": ["sp2", "sp5"], "TR3": ["sp3"]}
 
 
 def test_features_turn_msd_zeros_into_nulls(tmp_path):
@@ -89,6 +90,7 @@ def test_lastfm_rows_keep_matched_tracks_and_link_their_artists(tmp_path):
     docs = [
         {"track_id": "TR1", "tags": [["classic rock", "100"]], "similars": [["TR3", 0.5], ["TR2", 1.0]]},
         {"track_id": "TR1b", "tags": [["classic rock", "80"], ["mellow", "40"]], "similars": [["TR3", 0.25]]},
+        {"track_id": "TR2", "tags": [["beatles", "100"]], "similars": []},
         {"track_id": "TR4", "tags": [["ignored", "100"]], "similars": []},
     ]
     archive = tmp_path / "lastfm.zip"
@@ -97,7 +99,7 @@ def test_lastfm_rows_keep_matched_tracks_and_link_their_artists(tmp_path):
             z.writestr(f"lastfm/{doc['track_id']}.json", json.dumps(doc))
     tags, links = lastfm_rows(read_lastfm([archive]), matches)
     assert {(t["spotify_id"], t["tag"], t["weight"]) for t in tags} == {
-        ("sp1", "classic rock", 100), ("sp1", "mellow", 40),
+        ("sp1", "classic rock", 100), ("sp1", "mellow", 40), ("sp2", "beatles", 100), ("sp5", "beatles", 100),
     }
     # Same-artist similars (TR2) are not links; the two TR3 scores add up.
     assert links == [{"spotify_id": "A1", "similar_spotify_id": "A2", "source": "lastfm", "weight": 0.75}]

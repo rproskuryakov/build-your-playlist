@@ -55,12 +55,19 @@ TAG_COLUMNS = ("spotify_id", "tag", "weight")
 LINK_COLUMNS = ("spotify_id", "similar_spotify_id", "source", "weight")
 
 
-def catalog_keys(rows: Iterable[tuple[str, str, str, str | None]]) -> dict[tuple[str, str], tuple[str, str | None]]:
-    """(artist, title) key -> (spotify_id, artist_spotify_id) of the first catalog track with that key."""
-    keys: dict[tuple[str, str], tuple[str, str | None]] = {}
+Hit = tuple[str, str | None]  # a catalog track: (spotify_id, artist_spotify_id)
+
+
+def catalog_keys(rows: Iterable[tuple[str, str, str, str | None]]) -> dict[tuple[str, str], list[Hit]]:
+    """(artist, title) key -> every catalog track with that key.
+
+    One song often has several catalog tracks ("Help!", "Help! - Remastered 2009"), and
+    an MSD track applies to all of them.
+    """
+    keys: dict[tuple[str, str], list[Hit]] = defaultdict(list)
     for spotify_id, artist, title, artist_id in rows:
-        keys.setdefault(song_key(artist, title), (spotify_id, artist_id))
-    return keys
+        keys[song_key(artist, title)].append((spotify_id, artist_id))
+    return dict(keys)
 
 
 def _text(value) -> str:
@@ -116,26 +123,30 @@ def feature_row(spotify_id: str, song: dict) -> dict:
 class Matches:
     """MSD tracks matched to catalog tracks, and MSD artists to catalog artists."""
 
-    def __init__(self, keys: dict[tuple[str, str], tuple[str, str | None]]):
+    def __init__(self, keys: dict[tuple[str, str], list[Hit]]):
         self.keys = keys
-        self.track: dict[str, str] = {}  # MSD track id -> spotify_id
+        self.track: dict[str, list[str]] = {}  # MSD track id -> spotify_ids
         self.artist_of: dict[str, str] = {}  # spotify_id -> artist spotify id
         self._artist_votes: dict[str, Counter] = defaultdict(Counter)  # MSD artist id -> catalog artists
 
     def features(self, songs: Iterable[dict]) -> Iterator[dict]:
-        """Feature rows of the songs that match a catalog track, one per catalog track."""
+        """Feature rows of the songs that match catalog tracks, one per catalog track.
+
+        When several MSD tracks match one catalog track, the first gives its features; the
+        tags of all of them count.
+        """
         for song in songs:
-            hit = self.keys.get(song_key(song["artist"], song["title"]))
-            if hit is None:
+            hits = self.keys.get(song_key(song["artist"], song["title"]))
+            if not hits:
                 continue
-            spotify_id, artist_id = hit
-            if artist_id:
-                self._artist_votes[song["msd_artist_id"]][artist_id] += 1
-            self.track[song["msd_track_id"]] = spotify_id  # duplicate MSD tracks of one song: tags still count
-            if spotify_id in self.artist_of:
-                continue
-            self.artist_of[spotify_id] = artist_id or ""
-            yield feature_row(spotify_id, song)
+            self.track[song["msd_track_id"]] = [spotify_id for spotify_id, _ in hits]
+            for spotify_id, artist_id in hits:
+                if artist_id:
+                    self._artist_votes[song["msd_artist_id"]][artist_id] += 1
+                if spotify_id in self.artist_of:
+                    continue
+                self.artist_of[spotify_id] = artist_id or ""
+                yield feature_row(spotify_id, song)
 
     def artist(self, msd_artist_id: str) -> str | None:
         """The catalog artist most of an MSD artist's matched tracks belong to."""
@@ -168,16 +179,16 @@ def lastfm_rows(docs: Iterable[dict], matches: Matches) -> tuple[list[dict], lis
     tags: dict[str, dict] = {}
     links: Counter = Counter()
     for doc in docs:
-        spotify_id = matches.track.get(doc.get("track_id"))
-        if spotify_id is None:
-            continue
-        for row in tag_rows(spotify_id, doc.get("tags") or []):
-            tags.setdefault((spotify_id, row["tag"]), row)
-        artist = matches.artist_of.get(spotify_id)
+        spotify_ids = matches.track.get(doc.get("track_id"), [])
+        for spotify_id in spotify_ids:
+            for row in tag_rows(spotify_id, doc.get("tags") or []):
+                tags.setdefault((spotify_id, row["tag"]), row)
+        artists = {matches.artist_of.get(s) for s in spotify_ids} - {None, ""}
         for similar_id, score in doc.get("similars") or []:
-            other = matches.artist_of.get(matches.track.get(similar_id, ""))
-            if artist and other and other != artist:
-                links[artist, other] += float(score)
+            others = {matches.artist_of.get(s) for s in matches.track.get(similar_id, [])} - {None, ""}
+            for artist in artists:
+                for other in others - {artist}:
+                    links[artist, other] += float(score)
     link_rows = [
         {"spotify_id": a, "similar_spotify_id": b, "source": "lastfm", "weight": w} for (a, b), w in links.items()
     ]
@@ -294,7 +305,8 @@ def main() -> None:
         keys = catalog_keys(conn.execute("SELECT spotify_id, artist, title, artist_spotify_id FROM tracks"))
         matches = Matches(keys)
         features = list(matches.features(read_summary(args.data_dir / "msd_summary_file.h5")))
-        print(f"Matched {len(features)} of {len(keys)} catalog songs to MSD")
+        n_tracks = sum(len(hits) for hits in keys.values())
+        print(f"Matched {len(features)} of {n_tracks} catalog tracks to MSD")
         tags, links = lastfm_rows(read_lastfm(args.data_dir / n for n in LASTFM_FILES), matches)
         print(f"{len(tags)} Last.fm tags, {len(links)} Last.fm artist links")
         similarity = args.data_dir / SIMILARITY_FILE
