@@ -55,6 +55,14 @@ def test_search_by_artists_passes_the_tempo_range():
     assert (params["tempo_min"], params["tempo_max"]) == (160, 180) and params["tempo_weight"] == TEMPO_WEIGHT
 
 
+def test_criteria_sql_admits_and_scores_artists_linked_to_named_artists():
+    for sql in (CRITERIA_SQL, SEMANTIC_SQL):
+        assert "FROM artist_links l" in sql and "l.spotify_id = ANY(%(artist_ids)s::text[])" in sql
+        assert "link_rank <= %(similar_limit)s" in sql
+        assert "%(similar_bonus)s * coalesce((SELECT s.strength FROM linked_artists s" in sql
+        assert "a.spotify_id IN (SELECT s.spotify_id FROM linked_artists s)" in sql
+
+
 def test_criteria_sql_scores_artists_by_tempo_fit_and_samples_tracks_in_range_first():
     for sql in (CRITERIA_SQL, SEMANTIC_SQL):
         assert "FROM track_features f" in sql and "HAVING count(*) >= %(tempo_min_tracks)s" in sql

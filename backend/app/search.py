@@ -1,7 +1,8 @@
 """Track search.
 
 - `search_by_artists`: tracks by the best-fitting artists, at most PER_ARTIST each. Artists
-  are ranked by the genres a parsed prompt resolved to, the artists it named, and how
+  are ranked by the genres a parsed prompt resolved to, the artists it named and those
+  Last.fm listeners link to them (artist_links, MSD), and how
   often their tracks fall in the prompt's tempo range (track_features, MSD) and, with
   semantic search on, also by how close their description's embedding is to the
   prompt's (app/index_artists.py); the two rankings are fused (RRF).
@@ -29,6 +30,11 @@ ARTIST_GENRE_WEIGHT = 0.5  # a genre known only from a named artist counts this 
 # fewer than TEMPO_MIN_TRACKS known tempos is left alone.
 TEMPO_WEIGHT = 0.5
 TEMPO_MIN_TRACKS = 3
+# Artists Last.fm links to a named artist (its tracks' similar tracks) join the candidates:
+# each named artist's SIMILAR_LIMIT strongest links, with a bonus up to SIMILAR_BONUS by
+# link strength relative to that artist's strongest link.
+SIMILAR_BONUS = 1.0
+SIMILAR_LIMIT = 20
 
 # Every track of an artist carries the artist's genres, so score the few thousand artists
 # rather than the million tracks, then sample tracks of the best ones.
@@ -45,14 +51,28 @@ tempo_fit AS (
     WHERE %(tempo_min)s::float8 IS NOT NULL AND f.tempo IS NOT NULL
     GROUP BY t.artist_spotify_id
     HAVING count(*) >= %(tempo_min_tracks)s
+),
+linked_artists AS (
+    SELECT similar_spotify_id AS spotify_id, max(strength) AS strength
+    FROM (
+        SELECT l.similar_spotify_id,
+               l.weight / max(l.weight) OVER (PARTITION BY l.spotify_id) AS strength,
+               row_number() OVER (PARTITION BY l.spotify_id ORDER BY l.weight DESC) AS link_rank
+        FROM artist_links l
+        WHERE l.spotify_id = ANY(%(artist_ids)s::text[])
+    ) links
+    WHERE link_rank <= %(similar_limit)s
+    GROUP BY similar_spotify_id
 )"""
 
 CRITERIA_SCORE_SQL = """
 (SELECT coalesce(sum(w.weight), 0) FROM wanted w WHERE w.genre = ANY(a.genres))
 + CASE WHEN a.spotify_id = ANY(%(artist_ids)s::text[]) THEN %(bonus)s ELSE 0 END
-+ %(tempo_weight)s * coalesce((SELECT 2 * tf.fit - 1 FROM tempo_fit tf WHERE tf.spotify_id = a.spotify_id), 0)"""
++ %(tempo_weight)s * coalesce((SELECT 2 * tf.fit - 1 FROM tempo_fit tf WHERE tf.spotify_id = a.spotify_id), 0)
++ %(similar_bonus)s * coalesce((SELECT s.strength FROM linked_artists s WHERE s.spotify_id = a.spotify_id), 0)"""
 
-CRITERIA_FILTER_SQL = "a.genres && %(genres)s::text[] OR a.spotify_id = ANY(%(artist_ids)s::text[])"
+CRITERIA_FILTER_SQL = """(a.genres && %(genres)s::text[] OR a.spotify_id = ANY(%(artist_ids)s::text[])
+     OR a.spotify_id IN (SELECT s.spotify_id FROM linked_artists s))"""
 
 SAMPLE_TRACKS_SQL = """
 SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url, r.score
@@ -167,6 +187,8 @@ def search_by_artists(
         "tempo_max": tempo[1] if tempo else None,
         "tempo_weight": TEMPO_WEIGHT,
         "tempo_min_tracks": TEMPO_MIN_TRACKS,
+        "similar_bonus": SIMILAR_BONUS,
+        "similar_limit": SIMILAR_LIMIT,
         "per_artist": PER_ARTIST,
         "limit": limit,
     }
