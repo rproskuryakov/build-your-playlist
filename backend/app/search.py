@@ -1,4 +1,10 @@
-"""Track search: Postgres full-text alone, or fused with pgvector cosine similarity (RRF)."""
+"""Track search.
+
+- `search_by_criteria`: tracks by the artists who best fit the genres a parsed prompt
+  resolved to, or whom it named, at most PER_ARTIST tracks each.
+- `search_tracks`: Postgres full-text search on the raw prompt, alone or fused with
+  pgvector cosine similarity (RRF). The fallback when the prompt cannot be parsed.
+"""
 
 import re
 
@@ -6,6 +12,39 @@ import numpy as np
 from psycopg import Connection
 
 from .embeddings import Embedder
+from .matching import ArtistMatch
+
+PER_ARTIST = 2  # most tracks one artist contributes to a playlist
+NAMED_ARTIST_BONUS = 2.0  # on top of genre fit, for tracks by an artist the prompt named
+ARTIST_GENRE_WEIGHT = 0.5  # a genre known only from a named artist counts this much
+
+CRITERIA_SQL = """
+WITH wanted(genre, weight) AS (
+    SELECT * FROM unnest(%(genres)s::text[], %(weights)s::float8[])
+),
+-- Every track of an artist carries the artist's genres, so score the few thousand
+-- artists rather than the million tracks, then sample tracks of the best ones.
+artists AS (
+    SELECT a.spotify_id,
+           (SELECT coalesce(sum(w.weight), 0) FROM wanted w WHERE w.genre = ANY(a.genres))
+           + CASE WHEN a.spotify_id = ANY(%(artist_ids)s::text[]) THEN %(bonus)s ELSE 0 END
+           AS score
+    FROM track_artists a
+    WHERE a.genres && %(genres)s::text[] OR a.spotify_id = ANY(%(artist_ids)s::text[])
+    ORDER BY score DESC, random()
+    LIMIT %(limit)s
+)
+SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url, a.score
+FROM artists a
+CROSS JOIN LATERAL (
+    SELECT * FROM tracks t
+    WHERE t.artist_spotify_id = a.spotify_id
+    ORDER BY t.preview_url IS NULL, random()
+    LIMIT %(per_artist)s
+) t
+ORDER BY a.score DESC, random()
+LIMIT %(limit)s
+"""
 
 RRF_K = 60  # reciprocal-rank-fusion constant; 60 is the usual default
 CANDIDATES = 50  # how many hits each of the two searches contributes
@@ -47,6 +86,37 @@ def build_tsquery(text: str) -> str:
     """OR together the words of a free-text prompt (a natural-language prompt rarely matches as AND)."""
     words = dict.fromkeys(re.findall(r"[a-z0-9]+", text.lower()))
     return " | ".join(words)
+
+
+def genre_weights(genres: list[str], artists: list[ArtistMatch]) -> dict[str, float]:
+    """How much each genre counts towards a track's score.
+
+    The prompt's genres come most fitting first, so they weigh 1, 0.8, 0.67, ...
+    Genres known only from a named artist weigh ARTIST_GENRE_WEIGHT.
+    """
+    weights = {g: 1 / (1 + 0.25 * i) for i, g in enumerate(genres)}
+    for artist in artists:
+        for g in artist.genres:
+            weights.setdefault(g, ARTIST_GENRE_WEIGHT)
+    return weights
+
+
+def search_by_criteria(
+    conn: Connection, genres: list[str], artists: list[ArtistMatch], limit: int = 30
+) -> list[dict]:
+    """Tracks that fit the matched genres and artists, at most PER_ARTIST per artist."""
+    weights = genre_weights(genres, artists)
+    if not weights and not artists:
+        return []
+    params = {
+        "genres": list(weights),
+        "weights": list(weights.values()),
+        "artist_ids": [a.spotify_id for a in artists],
+        "bonus": NAMED_ARTIST_BONUS,
+        "per_artist": PER_ARTIST,
+        "limit": limit,
+    }
+    return conn.execute(CRITERIA_SQL, params).fetchall()
 
 
 def search_tracks(conn: Connection, prompt: str, limit: int = 30, embedder: Embedder | None = None) -> list[dict]:
