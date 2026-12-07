@@ -36,7 +36,7 @@ for machine learning. Not decided yet.
 
 ## Million Song Dataset
 
-`etl/etl_msd` (migration 0007) loads tempo, key, mode, loudness, time signature and year,
+`etl/etl_msd` (migration 0009) loads tempo, key, mode, loudness, time signature and year,
 plus Last.fm tags, for catalog tracks that match MSD by artist and title:
 
 - 131,059 of 1,169,096 tracks (11.2%) match; MSD stops in 2011. 130,702 of them have a tempo.

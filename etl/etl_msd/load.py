@@ -1,4 +1,4 @@
-"""Load Million Song Dataset facts for the catalog tracks it knows (migration 0007).
+"""Load Million Song Dataset facts for the catalog tracks it knows (migration 0009).
 
 Catalog tracks are matched to MSD tracks by artist and title (`keys.song_key`). Then:
 
