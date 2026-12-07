@@ -7,6 +7,7 @@ from app.search import (
     CRITERIA_SQL,
     PER_ARTIST,
     SEMANTIC_SQL,
+    TEMPO_WEIGHT,
     genre_weights,
     playlist_tracks,
     prompt_embedding,
@@ -44,6 +45,21 @@ def test_search_by_artists_passes_weights_and_artist_ids():
     assert params["weights"] == [1.0, ARTIST_GENRE_WEIGHT]
     assert params["artist_ids"] == ["a1"]
     assert params["per_artist"] == PER_ARTIST and params["limit"] == 5
+    assert params["tempo_min"] is None and params["tempo_max"] is None
+
+
+def test_search_by_artists_passes_the_tempo_range():
+    conn = FakeConn([])
+    search_by_artists(conn, ["drum and bass"], [], tempo=(160, 180))
+    params = conn.calls[0][1]
+    assert (params["tempo_min"], params["tempo_max"]) == (160, 180) and params["tempo_weight"] == TEMPO_WEIGHT
+
+
+def test_criteria_sql_scores_artists_by_tempo_fit_and_samples_tracks_in_range_first():
+    for sql in (CRITERIA_SQL, SEMANTIC_SQL):
+        assert "FROM track_features f" in sql and "HAVING count(*) >= %(tempo_min_tracks)s" in sql
+        assert "%(tempo_weight)s * coalesce((SELECT 2 * tf.fit - 1" in sql
+        assert "ORDER BY coalesce(f.tempo BETWEEN" in sql
 
 
 def test_search_by_artists_without_criteria_or_embedding_runs_no_query():
@@ -103,9 +119,11 @@ def patch_search(monkeypatch, criteria_rows, text_rows):
     monkeypatch.setattr(search, "match_genres", lambda conn, names: names)
     monkeypatch.setattr(search, "match_artists", lambda conn, names: [])
 
-    def by_artists(conn, genres, artists, limit, embedding=None):
+    def by_artists(conn, genres, artists, limit, embedding=None, tempo=None):
         calls["criteria"] = genres
         calls["embedding"] = embedding
+        if tempo:
+            calls["tempo"] = tempo
         return [track(t) for t in criteria_rows] if genres or embedding else []
 
     def by_text(conn, prompt, limit):
@@ -139,3 +157,9 @@ def test_playlist_searches_by_the_prompt_embedding_without_criteria(monkeypatch)
     calls = patch_search(monkeypatch, ["a", "b"], ["x"])
     rows = playlist_tracks(None, "prompt", None, limit=2, embedder=Embedder())
     assert [r["spotify_id"] for r in rows] == ["a", "b"] and calls["embedding"] == [1.0]
+
+
+def test_playlist_passes_the_parsed_tempo_range(monkeypatch):
+    calls = patch_search(monkeypatch, ["a"], [])
+    playlist_tracks(None, "prompt", PromptCriteria(genres=["techno"], tempo_min=125, tempo_max=135), limit=1)
+    assert calls["tempo"] == (125, 135)

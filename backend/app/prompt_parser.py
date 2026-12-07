@@ -31,13 +31,28 @@ tracks tagged with Every Noise at Once genre names (lowercase, e.g. "french hip 
   then well-known artists typical of the requested style.
 - moods: up to 5 short mood or setting words from the request (e.g. "melancholic",
   "rainy", "workout"). Leave it empty when the request names none.
+- tempo_min, tempo_max: a tempo range in BPM, only when the request states or clearly
+  implies a tempo (e.g. "running" 150-180, "slow dance" 60-90, "around 120 bpm" 115-125).
+  Use null for both otherwise; most requests imply none.
 """
+
+
+MIN_TEMPO, MAX_TEMPO = 40, 250  # BPM; outside this a parsed bound is dropped
 
 
 class PromptCriteria(BaseModel):
     genres: list[str] = Field(default_factory=list)
     artists: list[str] = Field(default_factory=list)
     moods: list[str] = Field(default_factory=list)
+    tempo_min: float | None = None
+    tempo_max: float | None = None
+
+    @property
+    def tempo(self) -> tuple[float, float] | None:
+        """The tempo range, when the prompt implies one: (low, high), open ends filled in."""
+        if self.tempo_min is None and self.tempo_max is None:
+            return None
+        return (self.tempo_min or MIN_TEMPO, self.tempo_max or MAX_TEMPO)
 
 
 RESPONSE_SCHEMA = {
@@ -46,9 +61,11 @@ RESPONSE_SCHEMA = {
         "genres": {"type": "ARRAY", "items": {"type": "STRING"}},
         "artists": {"type": "ARRAY", "items": {"type": "STRING"}},
         "moods": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "tempo_min": {"type": "NUMBER", "nullable": True},
+        "tempo_max": {"type": "NUMBER", "nullable": True},
     },
     "required": ["genres", "artists", "moods"],
-    "propertyOrdering": ["genres", "artists", "moods"],
+    "propertyOrdering": ["genres", "artists", "moods", "tempo_min", "tempo_max"],
 }
 
 
@@ -69,14 +86,24 @@ def _dedupe(items) -> list[str]:
     return list(dict.fromkeys(s.strip() for s in items if s.strip()))
 
 
+def _bpm(value: float | None) -> float | None:
+    """A plausible BPM, or None."""
+    return value if value is not None and MIN_TEMPO <= value <= MAX_TEMPO else None
+
+
 def criteria_from_response(data: dict) -> PromptCriteria:
     """The criteria in a generateContent response; raises on an empty or malformed reply."""
     text = data["candidates"][0]["content"]["parts"][0]["text"]
     criteria = PromptCriteria.model_validate_json(text)
+    low, high = _bpm(criteria.tempo_min), _bpm(criteria.tempo_max)
+    if low is not None and high is not None and low > high:
+        low, high = high, low
     return PromptCriteria(
         genres=_dedupe(s.lower() for s in criteria.genres),
         artists=_dedupe(criteria.artists),
         moods=_dedupe(s.lower() for s in criteria.moods),
+        tempo_min=low,
+        tempo_max=high,
     )
 
 

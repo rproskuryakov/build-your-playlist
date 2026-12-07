@@ -71,3 +71,20 @@ def test_parse_prompt_gives_up_after_one_retry(monkeypatch):
 
     assert parse_prompt("anything", client(handler)) is None
     assert len(calls) == 2
+
+
+def parse_tempo(tempo_min, tempo_max):
+    reply = {"genres": [], "artists": [], "moods": [], "tempo_min": tempo_min, "tempo_max": tempo_max}
+    return prompt_parser.criteria_from_response(gemini_reply(reply))
+
+
+def test_tempo_range_is_parsed_and_absent_by_default():
+    assert parse_tempo(150, 180).tempo == (150, 180)
+    assert parse_tempo(None, None).tempo is None
+    assert PromptCriteria().tempo is None
+
+
+def test_tempo_range_fills_open_ends_swaps_reversed_bounds_and_drops_implausible_ones():
+    assert parse_tempo(120, None).tempo == (120, prompt_parser.MAX_TEMPO)
+    assert parse_tempo(180, 150).tempo == (150, 180)
+    assert parse_tempo(5, 1000).tempo is None

@@ -1,7 +1,8 @@
 """Track search.
 
 - `search_by_artists`: tracks by the best-fitting artists, at most PER_ARTIST each. Artists
-  are ranked by the genres a parsed prompt resolved to and the artists it named and, with
+  are ranked by the genres a parsed prompt resolved to, the artists it named, and how
+  often their tracks fall in the prompt's tempo range (track_features, MSD) and, with
   semantic search on, also by how close their description's embedding is to the
   prompt's (app/index_artists.py); the two rankings are fused (RRF).
 - `search_tracks`: Postgres full-text search on the raw prompt. It fills the playlist when
@@ -22,17 +23,34 @@ from .prompt_parser import PromptCriteria
 PER_ARTIST = 2  # most tracks one artist contributes to a playlist
 NAMED_ARTIST_BONUS = 2.0  # on top of genre fit, for tracks by an artist the prompt named
 ARTIST_GENRE_WEIGHT = 0.5  # a genre known only from a named artist counts this much
+# Tempo is known only for the ~11% of tracks matched to the Million Song Dataset, so it
+# nudges the ranking rather than filters: an artist gains up to TEMPO_WEIGHT when all its
+# known tempos fall in the prompt's range and loses as much when none do; an artist with
+# fewer than TEMPO_MIN_TRACKS known tempos is left alone.
+TEMPO_WEIGHT = 0.5
+TEMPO_MIN_TRACKS = 3
 
 # Every track of an artist carries the artist's genres, so score the few thousand artists
 # rather than the million tracks, then sample tracks of the best ones.
 WANTED_SQL = """
 wanted(genre, weight) AS (
     SELECT * FROM unnest(%(genres)s::text[], %(weights)s::float8[])
+),
+-- Share of each artist's tracks with a known tempo that fall in the prompt's range.
+tempo_fit AS (
+    SELECT t.artist_spotify_id AS spotify_id,
+           avg((f.tempo BETWEEN %(tempo_min)s::float8 AND %(tempo_max)s::float8)::int) AS fit
+    FROM track_features f
+    JOIN tracks t USING (spotify_id)
+    WHERE %(tempo_min)s::float8 IS NOT NULL AND f.tempo IS NOT NULL
+    GROUP BY t.artist_spotify_id
+    HAVING count(*) >= %(tempo_min_tracks)s
 )"""
 
 CRITERIA_SCORE_SQL = """
 (SELECT coalesce(sum(w.weight), 0) FROM wanted w WHERE w.genre = ANY(a.genres))
-+ CASE WHEN a.spotify_id = ANY(%(artist_ids)s::text[]) THEN %(bonus)s ELSE 0 END"""
++ CASE WHEN a.spotify_id = ANY(%(artist_ids)s::text[]) THEN %(bonus)s ELSE 0 END
++ %(tempo_weight)s * coalesce((SELECT 2 * tf.fit - 1 FROM tempo_fit tf WHERE tf.spotify_id = a.spotify_id), 0)"""
 
 CRITERIA_FILTER_SQL = "a.genres && %(genres)s::text[] OR a.spotify_id = ANY(%(artist_ids)s::text[])"
 
@@ -40,9 +58,12 @@ SAMPLE_TRACKS_SQL = """
 SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url, r.score
 FROM ranked r
 CROSS JOIN LATERAL (
-    SELECT * FROM tracks t
+    -- Tracks in the prompt's tempo range first, when it has one and their tempo is known.
+    SELECT t.* FROM tracks t
+    LEFT JOIN track_features f USING (spotify_id)
     WHERE t.artist_spotify_id = r.spotify_id
-    ORDER BY t.preview_url IS NULL, random()
+    ORDER BY coalesce(f.tempo BETWEEN %(tempo_min)s::float8 AND %(tempo_max)s::float8, false) DESC,
+             t.preview_url IS NULL, random()
     LIMIT %(per_artist)s
 ) t
 ORDER BY r.score DESC, random()
@@ -129,9 +150,11 @@ def search_by_artists(
     artists: list[ArtistMatch],
     limit: int = 30,
     embedding: list[float] | None = None,
+    tempo: tuple[float, float] | None = None,
 ) -> list[dict]:
-    """Tracks by the artists that best fit the matched genres and artists and, when a prompt
-    embedding is given, the prompt's sound; at most PER_ARTIST tracks per artist."""
+    """Tracks by the artists that best fit the matched genres and artists, the tempo range
+    (low, high BPM) when given, and, when a prompt embedding is given, the prompt's sound;
+    at most PER_ARTIST tracks per artist."""
     weights = genre_weights(genres, artists)
     if not weights and not artists and embedding is None:
         return []
@@ -140,6 +163,10 @@ def search_by_artists(
         "weights": list(weights.values()),
         "artist_ids": [a.spotify_id for a in artists],
         "bonus": NAMED_ARTIST_BONUS,
+        "tempo_min": tempo[0] if tempo else None,
+        "tempo_max": tempo[1] if tempo else None,
+        "tempo_weight": TEMPO_WEIGHT,
+        "tempo_min_tracks": TEMPO_MIN_TRACKS,
         "per_artist": PER_ARTIST,
         "limit": limit,
     }
@@ -183,7 +210,8 @@ def playlist_tracks(
     if criteria is not None:
         genres, artists = match_genres(conn, criteria.genres), match_artists(conn, criteria.artists)
     embedding = prompt_embedding(embedder, prompt, criteria) if embedder is not None else None
-    rows = search_by_artists(conn, genres, artists, limit, embedding)
+    tempo = criteria.tempo if criteria is not None else None
+    rows = search_by_artists(conn, genres, artists, limit, embedding, tempo=tempo)
     if len(rows) < limit:
         seen = {r["spotify_id"] for r in rows}
         extra = [r for r in search_tracks(conn, prompt, limit) if r["spotify_id"] not in seen]
