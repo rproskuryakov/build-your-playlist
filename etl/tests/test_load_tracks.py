@@ -47,7 +47,7 @@ def test_upsert_sql_clears_stale_embeddings():
     assert "THEN NULL ELSE tracks.embedding" in UPSERT_SQL
 
 
-def test_load_refreshes_the_genre_vocabulary():
+def test_load_refreshes_the_genre_and_artist_views():
     executed = []
 
     class Copy:
@@ -75,4 +75,7 @@ def test_load_refreshes_the_genre_vocabulary():
             pass
 
     assert load(Conn(), [{c: None for c in COLUMNS}]) == 1
-    assert executed[-1] == "REFRESH MATERIALIZED VIEW track_genres"
+    assert executed[-2:] == [
+        "REFRESH MATERIALIZED VIEW track_genres",
+        "REFRESH MATERIALIZED VIEW track_artists",
+    ]

@@ -1,4 +1,10 @@
-from app.matching import GENRES_SQL, match_genres
+from app.matching import (
+    ARTISTS_SQL,
+    GENRES_SQL,
+    ArtistMatch,
+    match_artists,
+    match_genres,
+)
 
 
 class FakeConn:
@@ -27,3 +33,25 @@ def test_match_genres_skips_the_query_for_no_names():
 
 def test_genres_sql_reads_the_vocabulary_view():
     assert "FROM track_genres" in GENRES_SQL and "similarity(" in GENRES_SQL
+
+
+def test_match_artists_keeps_the_first_match_per_artist():
+    conn = FakeConn([
+        {"spotify_id": "a1", "name": "Ásgeir", "genres": ["icelandic folk"]},
+        {"spotify_id": "a2", "name": "IAM", "genres": ["french hip hop"]},
+        {"spotify_id": "a1", "name": "Ásgeir", "genres": ["icelandic folk"]},
+    ])
+    assert match_artists(conn, ["asgeir", "IAM", "Ásgeir"]) == [
+        ArtistMatch("a1", "Ásgeir", ["icelandic folk"]),
+        ArtistMatch("a2", "IAM", ["french hip hop"]),
+    ]
+    assert conn.calls[0][0] == ARTISTS_SQL
+
+
+def test_match_artists_skips_the_query_for_no_names():
+    conn = FakeConn([])
+    assert match_artists(conn, []) == [] and conn.calls == []
+
+
+def test_artists_sql_compares_normalized_names():
+    assert "FROM track_artists" in ARTISTS_SQL and "name_key(q.name)" in ARTISTS_SQL
