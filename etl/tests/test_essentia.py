@@ -1,3 +1,4 @@
+import json
 import time
 
 import numpy as np
@@ -7,6 +8,7 @@ from etl_essentia.load import (
     CANDIDATES_SQL,
     INSERT_SQL,
     ROW_COLUMNS,
+    VARIANT_PATTERN,
     Fetched,
     Track,
     artist_jobs,
@@ -68,11 +70,32 @@ class FakeDeezer:
 def test_search_retries_after_a_quota_error(monkeypatch):
     monkeypatch.setattr(dz.Pacer, "pause", lambda self, s: None)
     fake = FakeDeezer([b'{"error": {"code": 4, "message": "Quota limit exceeded"}}', b'{"data": [{"id": 1}]}'])
-    assert fake.search("a", "b") == [{"id": 1}]
+    assert fake.search("q") == [{"id": 1}]
 
 
 def test_search_treats_no_data_as_no_results():
-    assert FakeDeezer([b'{"error": {"code": 800}}']).search("a", "b") == []
+    assert FakeDeezer([b'{"error": {"code": 800}}']).search("q") == []
+
+
+def body(*results):
+    return json.dumps({"data": list(results)}).encode()
+
+
+def test_find_falls_back_to_a_plain_query_when_the_field_query_misses():
+    fake = FakeDeezer([body(), body(result(5, "Tulus", "Baru"))])
+    assert fake.find("Tulus", "Baru") == dz.Match(5, "https://cdn/p.mp3")
+    assert fake.responses == []
+
+
+def test_find_keeps_a_field_match_without_preview_when_the_plain_query_finds_nothing():
+    fake = FakeDeezer([body(result(5, "Tulus", "Baru", "")), body(result(6, "Other", "Baru"))])
+    assert fake.find("Tulus", "Baru") == dz.Match(5, "")
+
+
+def test_find_skips_the_fallback_after_a_field_match_with_preview():
+    fake = FakeDeezer([body(result(5, "Tulus", "Baru")), body()])
+    assert fake.find("Tulus", "Baru").deezer_id == 5
+    assert len(fake.responses) == 1
 
 
 def test_pacer_spaces_calls():
@@ -190,5 +213,10 @@ def test_sql_names_every_column():
     assert all(f"%({c})s" in INSERT_SQL for c in ROW_COLUMNS)
     assert "%(embedding)s::vector" in INSERT_SQL
     assert "ON CONFLICT (spotify_id)" in INSERT_SQL
-    for param in ("per_artist", "max_tries", "limit_artists"):
+    for param in ("per_artist", "max_tries", "limit_artists", "variant_pattern"):
         assert f"%({param})s" in CANDIDATES_SQL
+
+
+def test_variant_pattern_uses_postgres_word_boundaries():
+    assert VARIANT_PATTERN.startswith(r"\m(") and VARIANT_PATTERN.endswith(r")\M")
+    assert "|live|" in VARIANT_PATTERN and "|ao vivo|" in VARIANT_PATTERN

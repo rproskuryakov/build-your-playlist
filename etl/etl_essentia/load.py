@@ -4,7 +4,9 @@ Search ranks artists, not tracks, so only `--per-artist` tracks of each artist a
 analyzed, and `artist_audio` and `artist_audio_labels` average them per artist.
 
 For each artist, most-followed first, its tracks are tried in a fixed pseudo-random
-order (md5 of the Spotify id): look the song up on Deezer (`deezer.py`), download the
+order (md5 of the Spotify id), studio versions first: remixes, live recordings, skits,
+instrumentals and the like (`VARIANT_WORDS`, about 17% of the catalog) do not stand for
+how the artist sounds, so they are only tried after the rest. Then: look the song up on Deezer (`deezer.py`), download the
 preview, tag it (`models.py`), and write a `track_audio` row, until the artist has
 `--per-artist` analyzed tracks or `--max-tries` attempts. Every attempt is written, the
 misses too (status no_match, no_preview or error), so a rerun continues where the last
@@ -38,6 +40,14 @@ from etl_tracks.load import Settings
 from .deezer import Deezer
 from .models import MODEL_VERSION, SCORE_COLUMNS, Analysis
 
+# Title words that mark a variant of a song, matched as whole words, case-insensitively.
+VARIANT_WORDS = (
+    "remix", "rmx", "mix", "live", "version", "instrumental", "skit", "intro", "interlude", "outro",
+    "edit", "acapella", "a cappella", "karaoke", "demo", "ao vivo", "en vivo", "commentary",
+    "sped up", "slowed",
+)
+VARIANT_PATTERN = r"\m(" + "|".join(VARIANT_WORDS) + r")\M"  # Postgres word boundaries
+
 DEFAULT_MODELS_DIR = Path.home() / ".cache" / "essentia-models"
 COMMIT_EVERY = 25
 
@@ -62,7 +72,9 @@ todo AS (
 ),
 candidates AS (
     SELECT t.spotify_id, t.artist_spotify_id, t.artist, t.title, todo.ok, todo.tried, todo.followers,
-           row_number() OVER (PARTITION BY t.artist_spotify_id ORDER BY md5(t.spotify_id)) AS n
+           row_number() OVER (
+               PARTITION BY t.artist_spotify_id ORDER BY t.title ~* %(variant_pattern)s, md5(t.spotify_id)
+           ) AS n
     FROM tracks t
     JOIN todo USING (artist_spotify_id)
     WHERE NOT EXISTS (SELECT 1 FROM track_audio x WHERE x.spotify_id = t.spotify_id)
@@ -235,7 +247,7 @@ def main() -> None:
     parser.add_argument("--per-artist", type=int, default=4, help="analyzed tracks wanted per artist")
     parser.add_argument("--max-tries", type=int, default=12, help="tracks looked up per artist at most, in all runs")
     parser.add_argument("--limit-artists", type=int, help="only this many artists, most-followed first")
-    parser.add_argument("--workers", type=int, default=4, help="threads looking up and downloading previews")
+    parser.add_argument("--workers", type=int, default=16, help="threads looking up and downloading previews")
     parser.add_argument("--requests-per-second", type=float, default=9.0, help="Deezer API pace (its limit is 10)")
     parser.add_argument("--models-dir", type=Path, default=DEFAULT_MODELS_DIR)
     parser.add_argument("--retry-errors", action="store_true", help="try the tracks that failed with an error again")
@@ -249,7 +261,8 @@ def main() -> None:
         if args.retry_errors:
             conn.execute("DELETE FROM track_audio WHERE status = 'error'")
             conn.commit()
-        params = {"per_artist": args.per_artist, "max_tries": args.max_tries, "limit_artists": args.limit_artists}
+        params = {"per_artist": args.per_artist, "max_tries": args.max_tries, "limit_artists": args.limit_artists,
+                  "variant_pattern": VARIANT_PATTERN}
         jobs = artist_jobs(conn.execute(CANDIDATES_SQL, params), args.per_artist)
         print(f"{len(jobs)} artists need tracks analyzed")
         if not jobs:

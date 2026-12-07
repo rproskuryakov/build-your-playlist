@@ -8,6 +8,10 @@ HTTP 200) pauses every lookup before retrying.
 Preview links are signed and expire minutes after the search that returned them, so
 each preview is downloaded right after its lookup. Previews come from Deezer's CDN,
 which the API limit does not cover.
+
+Deezer only returns tracks licensed in the caller's country, judged by IP
+(https://api.deezer.com/infos). From Georgia, whole catalogs such as Linkin Park's and
+Green Day's return nothing, so where the loader runs changes how many artists get tracks.
 """
 
 import json
@@ -65,6 +69,11 @@ def search_query(artist: str, title: str) -> str:
     return f'artist:"{clean(artist)}" track:"{clean(title)}"'
 
 
+def plain_query(artist: str, title: str) -> str:
+    """The fallback query: artist and title as free text."""
+    return f"{artist} {title}".replace('"', " ")
+
+
 def pick(results: list[dict], artist: str, title: str) -> Match | None:
     """The first result that is the same song by `song_key`, preferring one with a preview."""
     key = song_key(artist, title)
@@ -84,8 +93,8 @@ class Deezer:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             return response.read()
 
-    def search(self, artist: str, title: str) -> list[dict]:
-        url = API_URL + "?" + urllib.parse.urlencode({"q": search_query(artist, title), "limit": 10})
+    def search(self, query: str, limit: int = 10) -> list[dict]:
+        url = API_URL + "?" + urllib.parse.urlencode({"q": query, "limit": limit})
         for attempt in range(RETRIES):
             self.pacer.wait()
             try:
@@ -107,7 +116,16 @@ class Deezer:
         raise DeezerError("search: retries exhausted")
 
     def find(self, artist: str, title: str) -> Match | None:
-        return pick(self.search(artist, title), artist, title)
+        """The song with a preview if Deezer has one, else the song without, else None.
+
+        The field query (`search_query`) is tried first. It returns nothing for many songs
+        that a plain query finds: on a sample of 60 misses, the plain query found 25 with a
+        preview. Its results are looser, so it fetches more of them.
+        """
+        first = pick(self.search(search_query(artist, title)), artist, title)
+        if first and first.preview_url:
+            return first
+        return pick(self.search(plain_query(artist, title), limit=25), artist, title) or first
 
     def download(self, url: str, dest: Path) -> None:
         for attempt in range(RETRIES):
