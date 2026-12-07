@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     semantic_search: bool = False
     # Gemini embedding model (uses GEMINI_API_KEY); see app/embeddings.py before changing it.
     gemini_embedding_model: str = "gemini-embedding-2"
+    # Gemini's per-minute embedding quota (each text counts) is 3000 on Tier 1, 100 on the free tier.
+    gemini_embedding_texts_per_minute: int = 2900  # a little under the quota
     embedding_dim: int = 384  # keep in step with vector(384) in db/migrations/0002_tracks.sql
 
     spotify_client_id: str = ""

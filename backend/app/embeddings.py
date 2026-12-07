@@ -13,6 +13,7 @@ every track: `UPDATE tracks SET embedding = NULL`, then `python -m app.index_tra
 
 import logging
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
@@ -35,12 +36,41 @@ class Embedder(Protocol):
     def embed_documents(self, texts: list[str]) -> list[list[float]]: ...
 
 
+class Pacer:
+    """Spaces requests so that at most `per_minute` texts are sent each minute.
+
+    Gemini counts every text in a batch request against its per-minute quota (3000 on
+    Tier 1), and a burst over it is answered with 429s and a wait of up to a minute.
+    """
+
+    def __init__(self, per_minute: int):
+        self.interval_s = 60 / per_minute if per_minute > 0 else 0.0
+        self.next_at = 0.0
+        self.lock = threading.Lock()
+
+    def wait(self, texts: int) -> None:
+        with self.lock:
+            now = time.monotonic()
+            start = max(now, self.next_at)
+            self.next_at = start + texts * self.interval_s
+        if start > now:
+            time.sleep(start - now)
+
+
 class GeminiEmbedder:
-    def __init__(self, model: str, api_key: str, dim: int, client: httpx.Client | None = None):
+    def __init__(
+        self,
+        model: str,
+        api_key: str,
+        dim: int,
+        client: httpx.Client | None = None,
+        texts_per_minute: int = 0,
+    ):
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not set")
         self.model, self.api_key, self.dim = model, api_key, dim
         self.client = client or httpx.Client(timeout=60)
+        self.pacer = Pacer(texts_per_minute)
 
     def embed_query(self, text: str) -> list[float]:
         """A search prompt. Fails fast (one retry): a request is waiting on it."""
@@ -49,11 +79,17 @@ class GeminiEmbedder:
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         """Texts already in document format (see track_document), in input order.
 
-        Waits out rate limits, so a bulk run slows down rather than fails.
+        Paced to the per-minute quota, and waits out rate limits and dropped connections,
+        so a bulk run slows down rather than fails.
         """
         batches = [texts[i : i + MAX_BATCH] for i in range(0, len(texts), MAX_BATCH)]
+
+        def embed(batch: list[str]) -> list[list[float]]:
+            self.pacer.wait(len(batch))
+            return self._embed_batch(batch, max_attempts=20)
+
         with ThreadPoolExecutor(CONCURRENCY) as pool:
-            results = pool.map(lambda batch: self._embed_batch(batch, max_attempts=20), batches)
+            results = pool.map(embed, batches)
             return [vector for batch in results for vector in batch]
 
     def _embed_batch(self, texts: list[str], max_attempts: int) -> list[list[float]]:
@@ -68,9 +104,17 @@ class GeminiEmbedder:
             ]
         }
         for attempt in range(1, max_attempts + 1):
-            response = self.client.post(
-                API_URL.format(model=self.model), headers={"x-goog-api-key": self.api_key}, json=body
-            )
+            try:
+                response = self.client.post(
+                    API_URL.format(model=self.model), headers={"x-goog-api-key": self.api_key}, json=body
+                )
+            except httpx.TransportError as exc:  # connection dropped, timed out, DNS failed
+                if attempt == max_attempts:
+                    raise
+                delay = min(2.0**attempt, 60.0)
+                log.info("Gemini embeddings request failed (%s); retrying in %.0fs", exc, delay)
+                time.sleep(delay)
+                continue
             if response.status_code not in RETRY_STATUSES or attempt == max_attempts:
                 break
             delay = retry_delay_s(response, attempt)
@@ -91,7 +135,12 @@ def retry_delay_s(response: httpx.Response, attempt: int) -> float:
 
 @lru_cache
 def get_embedder() -> Embedder:
-    return GeminiEmbedder(settings.gemini_embedding_model, settings.gemini_api_key, settings.embedding_dim)
+    return GeminiEmbedder(
+        settings.gemini_embedding_model,
+        settings.gemini_api_key,
+        settings.embedding_dim,
+        texts_per_minute=settings.gemini_embedding_texts_per_minute,
+    )
 
 
 def query_text(prompt: str) -> str:

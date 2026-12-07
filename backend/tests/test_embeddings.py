@@ -79,3 +79,28 @@ def test_formats_follow_the_asymmetric_retrieval_pair():
     assert track_document("Blue", "Ásgeir", ["icelandic folk"]) == (
         "title: Blue | text: Blue by Ásgeir. Genres: icelandic folk"
     )
+
+
+def test_dropped_connections_are_retried(monkeypatch):
+    monkeypatch.setattr(embeddings.time, "sleep", lambda s: None)
+    replies = iter([httpx.ConnectError("offline"), None])
+
+    def handler(request):
+        outcome = next(replies)
+        if outcome:
+            raise outcome
+        return reply(texts_of(request))
+
+    assert embedder(handler).embed_documents(["abc"]) == [[3.0]]
+
+
+def test_pacer_spaces_requests_by_their_text_count(monkeypatch):
+    clock = [100.0]
+    waits = []
+    monkeypatch.setattr(embeddings.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(embeddings.time, "sleep", waits.append)
+    pacer = embeddings.Pacer(per_minute=600)  # 10 texts a second
+    pacer.wait(100)  # goes now
+    pacer.wait(100)  # after the first 100 texts' 10s
+    pacer.wait(50)
+    assert waits == [10.0, 20.0]

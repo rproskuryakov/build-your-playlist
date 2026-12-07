@@ -1,5 +1,7 @@
 """Backfill embeddings for tracks that have none: `uv run python -m app.index_tracks`."""
 
+import logging
+
 import numpy as np
 from pgvector.psycopg import register_vector
 from psycopg import connect
@@ -11,6 +13,8 @@ BATCH = 2000  # per transaction; embed_documents sends it as concurrent requests
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request otherwise
     embedder = get_embedder()
     with connect(settings.database_url) as conn:
         register_vector(conn)
