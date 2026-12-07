@@ -1,0 +1,1110 @@
+{
+ "70s uk punk": {
+  "criteria": {
+   "artists": [
+    "The Sex Pistols",
+    "The Clash",
+    "The Damned",
+    "Buzzcocks",
+    "Generation X",
+    "Wire",
+    "X-Ray Spex",
+    "The Stranglers"
+   ],
+   "genres": [
+    "uk punk",
+    "punk",
+    "proto-punk",
+    "post-punk",
+    "70s rock"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "90s french hip hop": {
+  "criteria": {
+   "artists": [
+    "IAM",
+    "NTM",
+    "MC Solaar",
+    "Assassin",
+    "Fonky Family",
+    "La Cliqua",
+    "Oxmo Puccino",
+    "Lunatic"
+   ],
+   "genres": [
+    "french hip hop",
+    "90s hip hop",
+    "old school french rap",
+    "french rap"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "a cappella vocal groups": {
+  "criteria": {
+   "artists": [
+    "Pentatonix",
+    "Straight No Chaser",
+    "Take 6",
+    "The Real Group",
+    "Home Free",
+    "Rockapella",
+    "Voctave",
+    "Naturally 7"
+   ],
+   "genres": [
+    "a cappella",
+    "barbershop",
+    "vocal jazz",
+    "gospel",
+    "doo-wop",
+    "choral",
+    "beatbox",
+    "folk"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "afrobeats party hits": {
+  "criteria": {
+   "artists": [
+    "Burna Boy",
+    "Wizkid",
+    "Davido",
+    "Rema",
+    "Asake",
+    "Ayra Starr",
+    "Tiwa Savage"
+   ],
+   "genres": [
+    "afrobeats",
+    "nigerian pop",
+    "afropop",
+    "dancehall",
+    "amapiano"
+   ],
+   "moods": [
+    "party",
+    "upbeat",
+    "energetic"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "angry music with screaming vocals": {
+  "criteria": {
+   "artists": [
+    "Slipknot",
+    "Bring Me The Horizon",
+    "Code Orange",
+    "Converge",
+    "Architects",
+    "Knocked Loose"
+   ],
+   "genres": [
+    "screamo",
+    "metalcore",
+    "death metal",
+    "hardcore punk",
+    "post-hardcore",
+    "nu metal"
+   ],
+   "moods": [
+    "angry",
+    "aggressive",
+    "intense"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "artists like Björk": {
+  "criteria": {
+   "artists": [
+    "Björk",
+    "Arca",
+    "FKA twigs",
+    "Kate Bush",
+    "Sigur Rós",
+    "Portishead",
+    "Grimes",
+    "Laurie Anderson"
+   ],
+   "genres": [
+    "art pop",
+    "icelandic pop",
+    "experimental pop",
+    "chamber psych",
+    "electronica",
+    "avant-garde"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "bollywood love songs": {
+  "criteria": {
+   "artists": [
+    "Arijit Singh",
+    "Atif Aslam",
+    "Shreya Ghoshal",
+    "Armaan Malik",
+    "Jubin Nautiyal",
+    "Vishal-Shekhar",
+    "A.R. Rahman",
+    "Pritam"
+   ],
+   "genres": [
+    "filmi",
+    "desi pop",
+    "modern bollywood",
+    "sufi",
+    "indian pop"
+   ],
+   "moods": [
+    "romantic",
+    "love"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "brazilian bossa nova classics": {
+  "criteria": {
+   "artists": [
+    "Antônio Carlos Jobim",
+    "Stan Getz",
+    "João Gilberto",
+    "Astrud Gilberto",
+    "Sérgio Mendes",
+    "Vinícius de Moraes",
+    "Bossacaverna"
+   ],
+   "genres": [
+    "bossa nova",
+    "brazilian jazz",
+    "samba",
+    "mpb",
+    "tropicalia"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "calm instrumental music to focus while studying": {
+  "criteria": {
+   "artists": [
+    "Max Richter",
+    "Ludovico Einaudi",
+    "Brian Eno",
+    "Ólafur Arnalds",
+    "Nils Frahm"
+   ],
+   "genres": [
+    "ambient study",
+    "neo-classical",
+    "modern classical",
+    "ambient",
+    "sleep",
+    "chillout"
+   ],
+   "moods": [
+    "calm",
+    "focus",
+    "studying"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "chill vibes": {
+  "criteria": {
+   "artists": [
+    "Tycho",
+    "Boards of Canada",
+    "Bonobo",
+    "Khruangbin",
+    "Enya"
+   ],
+   "genres": [
+    "chillout",
+    "lo-fi",
+    "ambient",
+    "downtempo",
+    "chill wave",
+    "relaxing ambient"
+   ],
+   "moods": [
+    "chill"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "classic outlaw country": {
+  "criteria": {
+   "artists": [
+    "Waylon Jennings",
+    "Willie Nelson",
+    "Johnny Cash",
+    "Merle Haggard",
+    "Townes Van Zandt",
+    "Kris Kristofferson",
+    "Hank Williams Jr.",
+    "David Allan Coe"
+   ],
+   "genres": [
+    "outlaw country",
+    "classic country",
+    "texas country",
+    "alt-country",
+    "roots rock",
+    "cowboy western"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "cozy acoustic songs for a sunday morning": {
+  "criteria": {
+   "artists": [
+    "Jack Johnson",
+    "Norah Jones",
+    "Sufjan Stevens",
+    "Bon Iver",
+    "Iron & Wine",
+    "Nick Drake",
+    "Fleet Foxes"
+   ],
+   "genres": [
+    "acoustic pop",
+    "singer-songwriter",
+    "indie folk",
+    "chamber pop",
+    "contemporary folk",
+    "folk-pop"
+   ],
+   "moods": [
+    "cozy",
+    "sunday morning",
+    "peaceful",
+    "relaxing"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "dark techno for a warehouse rave": {
+  "criteria": {
+   "artists": [
+    "Paula Temple",
+    "Perc",
+    "SNTS",
+    "Ansome",
+    "I Hate Models",
+    "Kobosil",
+    "VTSS"
+   ],
+   "genres": [
+    "dark techno",
+    "industrial techno",
+    "hard techno",
+    "acid techno",
+    "minimal techno",
+    "detroit techno",
+    "electronica"
+   ],
+   "moods": [
+    "dark",
+    "warehouse",
+    "rave"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "dreamy music with whispered female vocals": {
+  "criteria": {
+   "artists": [
+    "Cocteau Twins",
+    "Mazzy Star",
+    "Beach House",
+    "Lana Del Rey",
+    "Julee Cruise",
+    "Grouper",
+    "Chromatics",
+    "Slowdive"
+   ],
+   "genres": [
+    "dream pop",
+    "ethereal wave",
+    "ambient pop",
+    "shoegaze",
+    "chamber pop"
+   ],
+   "moods": [
+    "dreamy",
+    "whispered",
+    "ethereal",
+    "atmospheric"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "early 2000s garage rock revival": {
+  "criteria": {
+   "artists": [
+    "The Strokes",
+    "The White Stripes",
+    "The Hives",
+    "Franz Ferdinand",
+    "The Libertines",
+    "Interpol",
+    "Yeah Yeah Yeahs",
+    "Arctic Monkeys"
+   ],
+   "genres": [
+    "garage rock revival",
+    "modern rock",
+    "alternative rock",
+    "post-punk revival",
+    "indie rock"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "eerie, unsettling soundscapes": {
+  "criteria": {
+   "artists": [
+    "Brian Eno",
+    "Lustmord",
+    "Tim Hecker",
+    "William Basinski",
+    "Ben Frost",
+    "Sunn O)))",
+    "Atrium Carceri",
+    "Throbbing Gristle"
+   ],
+   "genres": [
+    "dark ambient",
+    "drone",
+    "experimental",
+    "industrial",
+    "noise",
+    "soundtrack",
+    "ambient",
+    "minimalism"
+   ],
+   "moods": [
+    "eerie",
+    "unsettling",
+    "dark",
+    "creepy",
+    "haunting"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "euphoric festival anthems": {
+  "criteria": {
+   "artists": [
+    "Martin Garrix",
+    "Avicii",
+    "Swedish House Mafia",
+    "Tiesto",
+    "Calvin Harris",
+    "David Guetta",
+    "Armin van Buuren",
+    "Hardwell"
+   ],
+   "genres": [
+    "big room",
+    "edm",
+    "progressive house",
+    "electro house",
+    "festival progressive house",
+    "commercial trance",
+    "dance pop",
+    "hands up"
+   ],
+   "moods": [
+    "euphoric",
+    "energetic",
+    "uplifting",
+    "anthem"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "high energy workout rap": {
+  "criteria": {
+   "artists": [
+    "Eminem",
+    "Kanye West",
+    "Travis Scott",
+    "Kendrick Lamar",
+    "50 Cent",
+    "Pop Smoke",
+    "Meek Mill",
+    "DMX"
+   ],
+   "genres": [
+    "workout rap",
+    "hardcore hip hop",
+    "trap",
+    "gym hardstyle",
+    "gangsta rap",
+    "southern hip hop",
+    "phonk",
+    "hip hop"
+   ],
+   "moods": [
+    "high energy",
+    "workout",
+    "pump up"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "if you like Daft Punk": {
+  "criteria": {
+   "artists": [
+    "Daft Punk",
+    "Justice",
+    "Stardust",
+    "Cassius",
+    "Modjo",
+    "Chromeo",
+    "Kavinsky",
+    "The Chemical Brothers"
+   ],
+   "genres": [
+    "french house",
+    "filter house",
+    "electro house",
+    "synthfunk",
+    "disco house",
+    "electronica",
+    "dance",
+    "pop"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "instrumental post-rock with big crescendos": {
+  "criteria": {
+   "artists": [
+    "Godspeed You! Black Emperor",
+    "Explosions in the Sky",
+    "Mogwai",
+    "This Will Destroy You",
+    "Sigur Ros",
+    "Mono"
+   ],
+   "genres": [
+    "post-rock",
+    "instrumental post-rock",
+    "ambient post-rock",
+    "experimental rock",
+    "modern classical"
+   ],
+   "moods": [
+    "epic",
+    "cinematic",
+    "crescendo"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "japanese city pop from the 80s": {
+  "criteria": {
+   "artists": [
+    "Tatsuro Yamashita",
+    "Mariya Takeuchi",
+    "Anri",
+    "Toshiki Kadomatsu",
+    "Tomoko Aran",
+    "Meiko Nakahara",
+    "Junko Ohashi",
+    "Miki Matsubara"
+   ],
+   "genres": [
+    "classic city pop",
+    "japanese city pop",
+    "shibuya-kei",
+    "japanese 80s",
+    "synthpop"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "jazz with long saxophone solos": {
+  "criteria": {
+   "artists": [
+    "John Coltrane",
+    "Sonny Rollins",
+    "Dexter Gordon",
+    "Stan Getz",
+    "Wayne Shorter",
+    "Ornette Coleman",
+    "Charlie Parker",
+    "Cannonball Adderley"
+   ],
+   "genres": [
+    "jazz saxophone",
+    "modal jazz",
+    "hard bop",
+    "bebop",
+    "avant-garde jazz",
+    "cool jazz"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "k-pop girl groups": {
+  "criteria": {
+   "artists": [
+    "BLACKPINK",
+    "TWICE",
+    "Red Velvet",
+    "aespa",
+    "NewJeans",
+    "IVE",
+    "ITZY",
+    "(G)I-DLE"
+   ],
+   "genres": [
+    "k-pop girl group",
+    "k-pop",
+    "girl group",
+    "k-pop dance"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "late night drive synthwave": {
+  "criteria": {
+   "artists": [
+    "Kavinsky",
+    "The Midnight",
+    "Carpenter Brut",
+    "Gunship",
+    "Perturbator",
+    "Lazerhawk",
+    "Timecop1983"
+   ],
+   "genres": [
+    "synthwave",
+    "darksynth",
+    "retrowave",
+    "chillwave",
+    "outrun",
+    "dreamwave",
+    "electronic"
+   ],
+   "moods": [
+    "late night",
+    "driving",
+    "dark",
+    "nostalgic",
+    "moody"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "melancholic piano for a rainy evening": {
+  "criteria": {
+   "artists": [
+    "Ludovico Einaudi",
+    "Max Richter",
+    "Yann Tiersen",
+    "Ólafur Arnalds",
+    "Chilly Gonzales",
+    "Brian Eno",
+    "Nils Frahm"
+   ],
+   "genres": [
+    "sad piano",
+    "neoclassical",
+    "ambient piano",
+    "modern classical",
+    "ambient",
+    "chillout"
+   ],
+   "moods": [
+    "melancholic",
+    "rainy",
+    "evening"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "metal without harsh vocals": {
+  "criteria": {
+   "artists": [
+    "Animals As Leaders",
+    "Polyphia",
+    "Joe Satriani",
+    "Steve Vai",
+    "Dream Theater",
+    "Russian Circles",
+    "Plini"
+   ],
+   "genres": [
+    "instrumental metal",
+    "prog metal",
+    "symphonic metal",
+    "post-metal",
+    "power metal",
+    "heavy metal"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "music for a candlelit dinner": {
+  "criteria": {
+   "artists": [
+    "Norah Jones",
+    "Frank Sinatra",
+    "Stan Getz",
+    "Chet Baker",
+    "Billie Holiday",
+    "Sade",
+    "Astrud Gilberto",
+    "Feist"
+   ],
+   "genres": [
+    "bossa nova",
+    "chamber pop",
+    "smooth jazz",
+    "acoustic pop",
+    "lounge",
+    "neo-classical",
+    "contemporary jazz",
+    "french indie pop"
+   ],
+   "moods": [
+    "romantic",
+    "intimate",
+    "relaxing",
+    "warm",
+    "dinner"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "music similar to Burial": {
+  "criteria": {
+   "artists": [
+    "Burial",
+    "Four Tet",
+    "Mount Kimbie",
+    "James Blake",
+    "Boards of Canada",
+    "Bonobo",
+    "Thom Yorke"
+   ],
+   "genres": [
+    "future garage",
+    "ambient techno",
+    "dark ambient",
+    "idm",
+    "dubstep",
+    "electronic"
+   ],
+   "moods": [
+    "melancholic",
+    "atmospheric",
+    "dark",
+    "rainy",
+    "ghostly"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "music to fall asleep to": {
+  "criteria": {
+   "artists": [
+    "Brian Eno",
+    "Max Richter",
+    "Stars of the Lid",
+    "Harold Budd",
+    "Ludovico Einaudi",
+    "William Basinski",
+    "Aphex Twin",
+    "A Winged Victory for the Sullen"
+   ],
+   "genres": [
+    "ambient",
+    "sleep",
+    "modern classical",
+    "drone",
+    "meditation",
+    "lo-fi ambient",
+    "ambient piano",
+    "spacewave"
+   ],
+   "moods": [
+    "sleep",
+    "calm",
+    "peaceful",
+    "relaxing",
+    "ambient"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "renaissance choral music": {
+  "criteria": {
+   "artists": [
+    "Giovanni Pierluigi da Palestrina",
+    "Thomas Tallis",
+    "William Byrd",
+    "Josquin des Prez",
+    "Claudio Monteverdi",
+    "Gregorian Chant"
+   ],
+   "genres": [
+    "renaissance",
+    "choral",
+    "early music",
+    "classical choral",
+    "vocal harmony"
+   ],
+   "moods": [
+    "peaceful",
+    "meditative",
+    "sacred"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "road trip through the desert": {
+  "criteria": {
+   "artists": [
+    "Queens of the Stone Age",
+    "Kyuss",
+    "Fleetwood Mac",
+    "Tom Petty",
+    "Townes Van Zandt",
+    "Calexico",
+    "The Doors",
+    "The Black Keys"
+   ],
+   "genres": [
+    "desert rock",
+    "stoner rock",
+    "americana",
+    "outlaw country",
+    "psych rock",
+    "roots rock",
+    "indie rock"
+   ],
+   "moods": [
+    "road trip",
+    "desert",
+    "dusty",
+    "warm",
+    "driving"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "romantic songs in spanish": {
+  "criteria": {
+   "artists": [
+    "Luis Miguel",
+    "Alejandro Sanz",
+    "Ricky Martin",
+    "Enrique Iglesias",
+    "Romeo Santos",
+    "Pablo Alboran",
+    "Camila",
+    "Reik"
+   ],
+   "genres": [
+    "latin pop",
+    "balada",
+    "cancion melancolica",
+    "latin ballad",
+    "pop espanol",
+    "bolero"
+   ],
+   "moods": [
+    "romantic",
+    "love"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "sad songs you can still dance to": {
+  "criteria": {
+   "artists": [
+    "Robyn",
+    "Lorde",
+    "The Weeknd",
+    "Charli XCX",
+    "Mitski",
+    "Ryn Weaver",
+    "Sky Ferreira"
+   ],
+   "genres": [
+    "sad dance",
+    "synth pop",
+    "electropop",
+    "dance pop",
+    "indie pop",
+    "dream pop"
+   ],
+   "moods": [
+    "sad",
+    "danceable",
+    "melancholic",
+    "cathartic"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "solo cello": {
+  "criteria": {
+   "artists": [
+    "Yo-Yo Ma",
+    "Jacqueline du Pré",
+    "Pablo Casals",
+    "Mischa Maisky",
+    "Mstislav Rostropovich",
+    "Hildur Guðnadóttir",
+    "Natalie Haas",
+    "Luka Šulić"
+   ],
+   "genres": [
+    "solo cello",
+    "classical cello",
+    "contemporary classical",
+    "cello",
+    "ambient"
+   ],
+   "moods": [
+    "solo",
+    "melancholic",
+    "peaceful",
+    "intimate"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "something like Nick Drake": {
+  "criteria": {
+   "artists": [
+    "Nick Drake",
+    "John Martyn",
+    "Tim Buckley",
+    "Vashti Bunyan",
+    "Joni Mitchell",
+    "Leonard Cohen",
+    "Bert Jansch",
+    "Sufjan Stevens"
+   ],
+   "genres": [
+    "chamber folk",
+    "british folk",
+    "contemporary folk",
+    "singer-songwriter",
+    "baroque pop",
+    "anti-folk",
+    "folk rock",
+    "acoustic blues"
+   ],
+   "moods": [
+    "melancholic",
+    "intimate",
+    "acoustic",
+    "autumnal",
+    "quiet"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "something new and weird": {
+  "criteria": {
+   "artists": [
+    "Arca",
+    "SOPHIE",
+    "A.G. Cook",
+    "FKA twigs",
+    "Oneohtrix Point Never",
+    "Caroline Polachek",
+    "James Blake",
+    "Björk"
+   ],
+   "genres": [
+    "experimental pop",
+    "deconstructed club",
+    "avant-garde",
+    "glitch pop",
+    "hyperpop",
+    "indie clever",
+    "art pop",
+    "future garage"
+   ],
+   "moods": [
+    "weird",
+    "new",
+    "experimental",
+    "surreal",
+    "futuristic"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "something to dance to at a beach party": {
+  "criteria": {
+   "artists": [
+    "Kygo",
+    "Calvin Harris",
+    "Kungs",
+    "J Balvin",
+    "Dua Lipa",
+    "Major Lazer",
+    "Disclosure"
+   ],
+   "genres": [
+    "tropical house",
+    "dance pop",
+    "beach house",
+    "deep house",
+    "balearic beat",
+    "latin pop",
+    "reggaeton"
+   ],
+   "moods": [
+    "dance",
+    "party",
+    "beach",
+    "summer",
+    "energetic"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "songs like Radiohead": {
+  "criteria": {
+   "artists": [
+    "Radiohead",
+    "Thom Yorke",
+    "Muse",
+    "Coldplay",
+    "Arcade Fire",
+    "Pixies",
+    "R.E.M.",
+    "Portishead"
+   ],
+   "genres": [
+    "art rock",
+    "alternative rock",
+    "experimental rock",
+    "indie rock",
+    "post-rock",
+    "britpop",
+    "dream pop"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "songs with steel pan": {
+  "criteria": {
+   "artists": [
+    "Lord Kitchener",
+    "Mighty Sparrow",
+    "Boogsie Sharpe",
+    "Ray Holman",
+    "Len Sharpe"
+   ],
+   "genres": [
+    "steelpan",
+    "calypso",
+    "soca",
+    "caribbean",
+    "steel band"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "tuareg desert blues": {
+  "criteria": {
+   "artists": [
+    "Tinariwen",
+    "Bombino",
+    "Mdou Moctar",
+    "Tamikrest",
+    "Imarhan",
+    "Ali Farka Toure"
+   ],
+   "genres": [
+    "desert blues",
+    "tuareg guitar",
+    "malian blues",
+    "african rock",
+    "world fusion"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "uk drill": {
+  "criteria": {
+   "artists": [
+    "Headie One",
+    "Central Cee",
+    "Digga D",
+    "Dave",
+    "Fredo",
+    "M24",
+    "Kwengface",
+    "Unknown T"
+   ],
+   "genres": [
+    "uk drill",
+    "london rap",
+    "grime",
+    "hip hop",
+    "british hip hop",
+    "trap"
+   ],
+   "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "upbeat songs in french that aren't rap": {
+  "criteria": {
+   "artists": [
+    "Stromae",
+    "Zaz",
+    "France Gall",
+    "Jacques Dutronc",
+    "Angèle",
+    "Phoenix",
+    "Juliette Armanet"
+   ],
+   "genres": [
+    "french pop",
+    "chanson",
+    "yaye",
+    "french indie pop",
+    "french rock",
+    "disco francaise"
+   ],
+   "moods": [
+    "upbeat"
+   ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ }
+}

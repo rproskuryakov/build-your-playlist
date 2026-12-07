@@ -1,0 +1,250 @@
+# Evaluation prompts for playlist search (run with `uv run python -m app.evaluate`).
+#
+# Each [[prompt]] has:
+#   text          what a listener would type
+#   kind          the kind of request, for per-kind averages
+#   genres        catalog genres (track_genres names) that count as a fit; a track fits
+#                 when its artist has any of them. Leave empty when no genre list is fair.
+#   artists       catalog artists (track_artists names) a good playlist would likely include
+#   avoid_genres  genres a track should not have (for prompts that exclude something)
+#
+# `uv run python -m app.evaluate --check` reports names missing from the catalog.
+
+# --- genre and era ---------------------------------------------------------------
+
+[[prompt]]
+text = "90s french hip hop"
+kind = "genre-era"
+genres = ["french hip hop", "old school rap francais", "rap marseille", "rap conscient"]
+artists = ["IAM", "MC Solaar", "Suprême NTM", "Oxmo Puccino", "Ministère A.M.E.R."]
+
+[[prompt]]
+text = "classic outlaw country"
+kind = "genre-era"
+genres = ["outlaw country", "classic texas country"]
+artists = ["Waylon Jennings"]
+
+[[prompt]]
+text = "early 2000s garage rock revival"
+kind = "genre-era"
+genres = ["garage rock", "garage rock revival", "modern rock", "indie rock"]
+artists = ["The Strokes", "The White Stripes", "The Libertines", "Yeah Yeah Yeahs"]
+
+[[prompt]]
+text = "dark techno for a warehouse rave"
+kind = "genre-era"
+genres = ["dark techno", "techno", "industrial techno", "hard techno"]
+
+[[prompt]]
+text = "japanese city pop from the 80s"
+kind = "genre-era"
+genres = ["classic city pop"]
+artists = ["Taeko Onuki", "Yu Hayami"]
+
+[[prompt]]
+text = "brazilian bossa nova classics"
+kind = "genre-era"
+genres = ["bossa nova", "mpb", "samba"]
+artists = ["João Gilberto"]
+
+[[prompt]]
+text = "renaissance choral music"
+kind = "genre-era"
+genres = ["renaissance", "early music", "early music choir", "choral", "british choir"]
+
+[[prompt]]
+text = "uk drill"
+kind = "genre-era"
+genres = ["uk drill", "drill"]
+
+# --- like an artist ----------------------------------------------------------------
+
+[[prompt]]
+text = "songs like Radiohead"
+kind = "like-artist"
+genres = ["alternative rock", "art rock", "permanent wave", "melancholia"]
+artists = ["Radiohead", "Thom Yorke"]
+
+[[prompt]]
+text = "music similar to Burial"
+kind = "like-artist"
+genres = ["future garage", "dubstep", "uk garage", "bass music"]
+artists = ["Burial"]
+
+[[prompt]]
+text = "something like Nick Drake"
+kind = "like-artist"
+# Nick Drake is not in the catalog: the playlist has to come from the sound alone.
+genres = ["british folk", "folk", "chamber folk", "singer-songwriter"]
+
+[[prompt]]
+text = "if you like Daft Punk"
+kind = "like-artist"
+# Daft Punk is not in the catalog.
+genres = ["filter house", "electro house", "disco house"]
+
+[[prompt]]
+text = "artists like Björk"
+kind = "like-artist"
+genres = ["art pop", "icelandic experimental", "trip hop", "electronica"]
+artists = ["Björk"]
+
+# --- mood ---------------------------------------------------------------------------
+
+[[prompt]]
+text = "melancholic piano for a rainy evening"
+kind = "mood"
+genres = ["neo-classical", "compositional ambient", "classical piano"]
+
+[[prompt]]
+text = "dreamy music with whispered female vocals"
+kind = "mood"
+genres = ["dream pop", "ethereal wave", "shoegaze", "chill dream pop"]
+
+[[prompt]]
+text = "euphoric festival anthems"
+kind = "mood"
+genres = ["edm", "big room", "progressive house", "electro house"]
+
+[[prompt]]
+text = "angry music with screaming vocals"
+kind = "mood"
+genres = ["metalcore", "deathcore", "hardcore", "screamo", "death metal", "grindcore"]
+
+[[prompt]]
+text = "cozy acoustic songs for a sunday morning"
+kind = "mood"
+genres = ["acoustic pop", "indie folk", "folk-pop", "singer-songwriter"]
+
+[[prompt]]
+text = "eerie, unsettling soundscapes"
+kind = "mood"
+genres = ["dark ambient", "drone", "experimental ambient", "industrial"]
+
+# --- activity or setting ----------------------------------------------------------
+
+[[prompt]]
+text = "calm instrumental music to focus while studying"
+kind = "activity"
+genres = ["ambient", "compositional ambient", "neo-classical", "lo-fi beats", "chillhop"]
+
+[[prompt]]
+text = "high energy workout rap"
+kind = "activity"
+genres = ["rap", "trap", "hip hop", "gangster rap", "hardcore hip hop"]
+
+[[prompt]]
+text = "late night drive synthwave"
+kind = "activity"
+# Thin in the catalog: one synthwave artist.
+genres = ["synthwave", "dark synthpop"]
+
+[[prompt]]
+text = "something to dance to at a beach party"
+kind = "activity"
+genres = ["tropical house", "reggaeton", "dancehall", "soca", "moombahton", "afrobeats"]
+
+[[prompt]]
+text = "music for a candlelit dinner"
+kind = "activity"
+genres = ["vocal jazz", "jazz", "bossa nova", "cool jazz", "smooth jazz"]
+
+[[prompt]]
+text = "music to fall asleep to"
+kind = "activity"
+genres = ["sleep", "ambient", "drone", "new age", "compositional ambient"]
+
+# --- language or region -----------------------------------------------------------
+
+[[prompt]]
+text = "romantic songs in spanish"
+kind = "language-region"
+genres = ["bolero", "latin pop", "cancion melodica", "latin"]
+
+[[prompt]]
+text = "k-pop girl groups"
+kind = "language-region"
+genres = ["k-pop girl group", "k-pop"]
+
+[[prompt]]
+text = "afrobeats party hits"
+kind = "language-region"
+genres = ["afrobeats", "nigerian pop", "afropop"]
+
+[[prompt]]
+text = "tuareg desert blues"
+kind = "language-region"
+genres = ["desert blues", "tuareg guitar"]
+artists = ["Tinariwen", "Bombino"]
+
+[[prompt]]
+text = "bollywood love songs"
+kind = "language-region"
+genres = ["filmi", "modern bollywood", "desi pop"]
+
+# --- instruments and vocals -------------------------------------------------------
+
+[[prompt]]
+text = "solo cello"
+kind = "instruments-vocals"
+genres = ["cello", "classical cello"]
+
+[[prompt]]
+text = "a cappella vocal groups"
+kind = "instruments-vocals"
+genres = ["a cappella", "vocal ensemble", "college a cappella"]
+
+[[prompt]]
+text = "jazz with long saxophone solos"
+kind = "instruments-vocals"
+genres = ["jazz saxophone", "hard bop", "bebop", "free jazz", "contemporary post-bop"]
+
+[[prompt]]
+text = "songs with steel pan"
+kind = "instruments-vocals"
+# Thin in the catalog: one calypso artist.
+genres = ["calypso", "soca"]
+
+[[prompt]]
+text = "instrumental post-rock with big crescendos"
+kind = "instruments-vocals"
+genres = ["post-rock", "instrumental post-rock", "crank wave"]
+
+# --- mixed or hard ----------------------------------------------------------------
+
+[[prompt]]
+text = "sad songs you can still dance to"
+kind = "mixed"
+genres = ["dance pop", "electropop", "synthpop", "indietronica", "nu disco"]
+
+[[prompt]]
+text = "70s uk punk"
+kind = "mixed"
+genres = ["punk", "protopunk", "pub rock"]
+
+[[prompt]]
+text = "road trip through the desert"
+kind = "mixed"
+genres = ["stoner rock", "new americana", "heartland rock", "desert blues"]
+
+[[prompt]]
+text = "upbeat songs in french that aren't rap"
+kind = "mixed"
+genres = ["chanson", "french pop", "nouvelle chanson francaise", "french indie pop", "variete francaise"]
+avoid_genres = ["french hip hop", "rap francais", "pop urbaine", "rap conscient"]
+
+[[prompt]]
+text = "metal without harsh vocals"
+kind = "mixed"
+genres = ["power metal", "symphonic metal", "progressive metal", "hard rock"]
+avoid_genres = ["death metal", "deathcore", "grindcore", "black metal", "brutal death metal"]
+
+# --- vague ------------------------------------------------------------------------
+
+[[prompt]]
+text = "chill vibes"
+kind = "vague"
+
+[[prompt]]
+text = "something new and weird"
+kind = "vague"

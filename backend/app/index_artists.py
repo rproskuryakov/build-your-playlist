@@ -98,14 +98,15 @@ def request_body(artist: dict) -> dict:
     }
 
 
-def describe(client: httpx.Client, artist: dict) -> dict:
-    """The description Gemini writes for an artist; waits out rate limits and dropped connections."""
+def generate_json(client: httpx.Client, body: dict, model: str | None = None):
+    """A generateContent call with a JSON response schema, parsed; waits out rate limits
+    and dropped connections."""
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             response = client.post(
-                API_URL.format(model=settings.gemini_model),
+                API_URL.format(model=model or settings.gemini_model),
                 headers={"x-goog-api-key": settings.gemini_api_key},
-                json=request_body(artist),
+                json=body,
                 timeout=60,
             )
         except httpx.TransportError:
@@ -117,8 +118,12 @@ def describe(client: httpx.Client, artist: dict) -> dict:
             break
         time.sleep(retry_delay_s(response, attempt))
     response.raise_for_status()
-    text = response.json()["candidates"][0]["content"]["parts"][0]["text"]
-    description = json.loads(text)
+    return json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
+
+
+def describe(client: httpx.Client, artist: dict) -> dict:
+    """The description Gemini writes for an artist."""
+    description = generate_json(client, request_body(artist))
     return {f: str(description.get(f, "")).strip() for f in FIELDS}
 
 
