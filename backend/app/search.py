@@ -6,8 +6,10 @@
   pgvector cosine similarity (RRF). The fallback when the prompt cannot be parsed.
 """
 
+import logging
 import re
 
+import httpx
 import numpy as np
 from psycopg import Connection
 
@@ -46,6 +48,8 @@ CROSS JOIN LATERAL (
 ORDER BY a.score DESC, random()
 LIMIT %(limit)s
 """
+
+log = logging.getLogger(__name__)
 
 RRF_K = 60  # reciprocal-rank-fusion constant; 60 is the usual default
 CANDIDATES = 50  # how many hits each of the two searches contributes
@@ -121,12 +125,21 @@ def search_by_criteria(
 
 
 def search_tracks(conn: Connection, prompt: str, limit: int = 30, embedder: Embedder | None = None) -> list[dict]:
-    """Full-text search, or hybrid search when an embedder is given."""
+    """Full-text search, or hybrid search when an embedder is given.
+
+    When embedding the prompt fails, full-text search answers alone.
+    """
     params = {"tsquery": build_tsquery(prompt), "limit": limit}
-    if embedder is None:
+    vector = None
+    if embedder is not None:
+        try:
+            vector = embedder.embed_query(prompt)
+        except (httpx.HTTPError, KeyError, ValueError) as exc:
+            log.warning("Embedding the prompt failed, using full-text search only: %s", exc)
+    if vector is None:
         return conn.execute(LEXICAL_SQL, params).fetchall()
     params |= {
-        "embedding": np.asarray(embedder.embed_query(prompt), dtype=np.float32),
+        "embedding": np.asarray(vector, dtype=np.float32),
         "candidates": CANDIDATES,
         "k": RRF_K,
     }

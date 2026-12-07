@@ -24,9 +24,10 @@ class Settings(BaseSettings):
     gemini_timeout_s: float = 15.0
 
     # Off: /api/playlists uses full-text search only. On: hybrid search, which needs every
-    # track embedded by app.index_tracks and loads the embedding model.
+    # track embedded by app.index_tracks, and embeds each prompt with Gemini.
     semantic_search: bool = False
-    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # Gemini embedding model (uses GEMINI_API_KEY); see app/embeddings.py before changing it.
+    gemini_embedding_model: str = "gemini-embedding-2"
     embedding_dim: int = 384  # keep in step with vector(384) in db/migrations/0002_tracks.sql
 
     spotify_client_id: str = ""

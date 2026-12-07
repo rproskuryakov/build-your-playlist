@@ -7,7 +7,7 @@ from psycopg import connect
 from .config import settings
 from .embeddings import get_embedder, track_document
 
-BATCH = 8192  # large, so embed_documents spreads it over all cores
+BATCH = 2000  # per transaction; embed_documents sends it as concurrent requests of 100
 
 
 def main() -> None:

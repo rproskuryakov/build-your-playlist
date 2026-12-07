@@ -93,3 +93,17 @@ def test_playlist_falls_back_to_full_text_without_criteria(monkeypatch):
     calls = patch_search(monkeypatch, ["a"], ["x"])
     assert [r["spotify_id"] for r in playlist_tracks(None, "prompt", None, limit=2)] == ["x"]
     assert "criteria" not in calls
+
+
+def test_full_text_answers_alone_when_embedding_the_prompt_fails():
+    import httpx
+
+    from app.search import LEXICAL_SQL, search_tracks
+
+    class Failing:
+        def embed_query(self, text):
+            raise httpx.ConnectError("down")
+
+    conn = FakeConn([{"spotify_id": "t1"}])
+    assert search_tracks(conn, "boom bap", 5, Failing()) == [{"spotify_id": "t1"}]
+    assert conn.calls[0][0] == LEXICAL_SQL
