@@ -4,7 +4,16 @@ import httpx
 
 from app import index_artists
 from app.embeddings import artist_document
-from app.index_artists import FIELDS, describe, facts_text, request_body
+from app.index_artists import (
+    ARTISTS_SQL,
+    FIELDS,
+    MAX_TAGS,
+    describe,
+    facts_text,
+    listener_tags,
+    request_body,
+    version,
+)
 
 ARTIST = {
     "spotify_id": "a1", "name": "Goldmund", "followers": 96844, "genres": ["ambient", "compositional ambient"],
@@ -56,3 +65,21 @@ def test_artist_document_leaves_out_the_name():
     doc = artist_document(["ambient"], DESCRIPTION | {"mood": "calm, wistful"})
     assert doc.startswith("title: none | text: Genres: ambient.") and "Mood: calm, wistful." in doc
     assert "Goldmund" not in doc
+
+
+def test_facts_text_adds_listener_tags_without_noise():
+    artist = ARTIST | {"tags": ["ambient", "favorites", "goldmund", "piano", "my favourite songs", "melancholy"]}
+    assert facts_text(artist).endswith("\nListener tags: ambient, piano, melancholy")
+
+
+def test_facts_text_leaves_out_the_tags_line_without_tags():
+    assert "Listener tags" not in facts_text(ARTIST) and "Listener tags" not in facts_text(ARTIST | {"tags": []})
+
+
+def test_listener_tags_keep_at_most_max_tags():
+    assert len(listener_tags(ARTIST | {"tags": [f"tag {i}" for i in range(30)]})) == MAX_TAGS
+
+
+def test_tagged_artists_carry_their_own_version():
+    assert version(tagged=True) == version() + "+tags"
+    assert "artist_tags" in ARTISTS_SQL and "%(tagged_version)s ELSE %(version)s" in ARTISTS_SQL

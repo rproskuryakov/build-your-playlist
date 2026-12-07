@@ -2,13 +2,16 @@
 
 1. Gemini writes a description of each artist's sound (mood, energy, instruments, vocals,
    tempo, production, era, themes and listening contexts) from the profile facts in the
-   `artists` table: genres, release years and titles, "fans also like". It uses what it
-   knows of the artist, and for one it does not know, only what those facts imply.
+   `artists` table: genres, release years and titles, "fans also like", and, for the
+   artists in the Million Song Dataset, the Last.fm tags listeners gave their songs
+   (`artist_tags`, etl/etl_msd). It uses what it knows of the artist, and for one it does
+   not know, only what those facts imply.
 2. Each description is embedded (app/embeddings.py, artist_document). Semantic search
    ranks artists by these vectors and then samples their tracks.
 
 Artists whose description came from another model or DESCRIPTION_VERSION are described
-again, so bump the version after changing INSTRUCTIONS or FIELDS. The run resumes where
+again, so bump the version after changing INSTRUCTIONS or FIELDS. Artists with listener
+tags carry TAGGED_SUFFIX in their version, so they are described again when they gain tags. The run resumes where
 it stopped. About 8.4k artists take roughly half an hour, mostly waiting on Gemini.
 """
 
@@ -30,6 +33,14 @@ from .embeddings import RETRY_STATUSES, artist_document, get_embedder, retry_del
 log = logging.getLogger(__name__)
 
 DESCRIPTION_VERSION = "v1"
+TAGGED_SUFFIX = "+tags"
+MAX_TAGS = 10
+# Tags about the listener, not the music.
+NOISE_TAGS = {
+    "favorites", "favourites", "favorite", "favourite", "seen live", "love at first listen",
+    "awesome", "amazing", "cool", "good", "great", "best", "loved", "owned", "albums i own",
+    "under 2000 listeners", "spotify", "check out", "to listen", "fun",
+}
 CONCURRENCY = 16  # Gemini calls in flight
 CHUNK = 200  # artists described per transaction
 MAX_ATTEMPTS = 8
@@ -39,6 +50,9 @@ API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:gener
 INSTRUCTIONS = """\
 You describe a music artist for a playlist search index. You are given the artist's name,
 Spotify follower count, Every Noise genres, release years and titles, and similar artists.
+Some artists also have listener tags: the Last.fm tags listeners gave their songs, most
+common first. Tags are what listeners heard, so let them guide mood, energy and listening
+contexts, but ignore tags that are not about the music.
 
 Describe the artist's typical sound in each field, in short plain phrases. If you know the
 artist, use what you know. If you do not, infer only what the genres, release titles and
@@ -69,8 +83,17 @@ RESPONSE_SCHEMA = {
 }
 
 
-def version() -> str:
-    return f"{settings.gemini_model}/{DESCRIPTION_VERSION}"
+def version(tagged: bool = False) -> str:
+    return f"{settings.gemini_model}/{DESCRIPTION_VERSION}{TAGGED_SUFFIX if tagged else ''}"
+
+
+def listener_tags(artist: dict) -> list[str]:
+    """The artist's tags without ones about the listener or naming the artist itself."""
+    name = artist["name"].casefold()
+    return [
+        t for t in artist.get("tags") or []
+        if t not in NOISE_TAGS and t != name and "favorite" not in t and "favourite" not in t
+    ][:MAX_TAGS]
 
 
 def facts_text(artist: dict) -> str:
@@ -83,6 +106,7 @@ def facts_text(artist: dict) -> str:
         f"Release years: {years}",
         f"Releases: {'; '.join(artist['releases']) or 'unknown'}",
         f"Similar artists: {', '.join(artist['similar_artists']) or 'unknown'}",
+        *([f"Listener tags: {', '.join(tags)}"] if (tags := listener_tags(artist)) else []),
     ])
 
 
@@ -127,11 +151,24 @@ def describe(client: httpx.Client, artist: dict) -> dict:
     return {f: str(description.get(f, "")).strip() for f in FIELDS}
 
 
+# Twice MAX_TAGS, so that dropping noise tags still leaves enough.
+ARTISTS_SQL = """
+SELECT * FROM (
+    SELECT a.spotify_id, a.name, a.followers, a.genres, a.first_year, a.last_year, a.releases,
+           a.similar_artists, a.description_version,
+           ARRAY(SELECT t.tag FROM artist_tags t WHERE t.spotify_id = a.spotify_id
+                 ORDER BY t.weight DESC, t.tag LIMIT %(tag_limit)s) AS tags
+    FROM artists a
+) a
+WHERE description_version IS DISTINCT FROM
+      CASE WHEN cardinality(tags) > 0 THEN %(tagged_version)s ELSE %(version)s END
+ORDER BY spotify_id
+"""
+
+
 def describe_all(conn) -> int:
     rows = conn.execute(
-        """SELECT spotify_id, name, followers, genres, first_year, last_year, releases, similar_artists
-           FROM artists WHERE description_version IS DISTINCT FROM %s ORDER BY spotify_id""",
-        (version(),),
+        ARTISTS_SQL, {"tag_limit": 2 * MAX_TAGS, "version": version(), "tagged_version": version(tagged=True)}
     ).fetchall()
     log.info("%d artists to describe", len(rows))
 
@@ -151,7 +188,7 @@ def describe_all(conn) -> int:
             conn.cursor().executemany(
                 """UPDATE artists SET description = %s, description_version = %s, embedding = NULL
                    WHERE spotify_id = %s""",
-                [(Jsonb(d), version(), a["spotify_id"]) for d, a in described],
+                [(Jsonb(d), version(tagged=bool(a["tags"])), a["spotify_id"]) for d, a in described],
             )
             conn.commit()
             done += len(described)
