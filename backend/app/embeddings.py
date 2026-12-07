@@ -150,3 +150,18 @@ def query_text(prompt: str) -> str:
 def track_document(title: str, artist: str, genres: list[str]) -> str:
     """The text that represents a track in the embedding space."""
     return f"title: {title} | text: {title} by {artist}. Genres: {', '.join(genres)}"
+
+
+def artist_document(genres: list[str], description: dict) -> str:
+    """The text that represents an artist (app/index_artists.py) in the embedding space.
+
+    It leaves out the artist's name: words in names ("Whispered", "Quiet Evenings") would
+    otherwise match prompts about sound, and named artists are matched by name instead.
+    """
+    d = description
+    text = (
+        f"Genres: {', '.join(genres)}. Styles: {d['subgenres']}. Mood: {d['mood']}. Energy: {d['energy']}. "
+        f"Instruments: {d['instrumentation']}. Vocals: {d['vocals']}. Tempo: {d['tempo_groove']}. "
+        f"Production: {d['production']}. Era: {d['era_context']}. Themes and contexts: {d['themes_contexts']}"
+    )
+    return f"title: none | text: {text}"

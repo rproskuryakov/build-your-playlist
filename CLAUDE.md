@@ -16,6 +16,7 @@ Backend (`backend/`, managed with uv):
 - `USE_FIXTURES=true` (set in `backend/.env`, gitignored) serves `/api/playlists` from `app/fixtures_data.json` (30 real Spotify tracks) with no Postgres or embedding model. Regenerate it with `uv run python -m scripts.build_fixtures`.
 - Run everything on `127.0.0.1`, not `localhost`: Spotify rejects `localhost` redirect URIs, and the session cookie must stay on one host. Register `http://127.0.0.1:8000/api/spotify/callback` in the Spotify dashboard, and start the frontend with `npm run dev -- --host 127.0.0.1`.
 - `uv run python -m app.index_tracks`: compute embeddings for tracks that have none
+- `uv run python -m app.index_artists`: Gemini (`GEMINI_MODEL`) describes each artist in `artists` (mood, energy, instruments, vocals, tempo, production, era, listening contexts) from its profile facts, then the descriptions are embedded. About 8.4k artists, about 10 minutes. It resumes, and redescribes artists whose description came from another model or `DESCRIPTION_VERSION`.
 - Settings come from `backend/.env` or the repo-root `.env` (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SESSION_SECRET`, `DATABASE_URL`; see `app/config.py`).
 
 - `docker build -t playlist-backend backend`, then run with the settings as environment variables (`DATABASE_URL`, `SPOTIFY_*`, `SESSION_SECRET`, and so on). The image listens on `$PORT` (default 8000) and has a `/health` check. It has not been built on this machine, because Docker hangs here.
