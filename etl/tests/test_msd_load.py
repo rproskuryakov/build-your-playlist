@@ -65,6 +65,7 @@ def test_features_match_by_normalized_artist_and_title(tmp_path):
     first = features[0]
     assert set(first) == set(FEATURE_COLUMNS)
     assert first["msd_track_id"] == "TR1" and first["tempo"] == 72.0 and first["year"] == 1970
+    assert first["artist_spotify_id"] == "A1"
     assert matches.track == {"TR1": ["sp1"], "TR1b": ["sp1"], "TR2": ["sp2", "sp5"], "TR3": ["sp3"]}
 
 

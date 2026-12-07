@@ -43,13 +43,13 @@ wanted(genre, weight) AS (
     SELECT * FROM unnest(%(genres)s::text[], %(weights)s::float8[])
 ),
 -- Share of each artist's tracks with a known tempo that fall in the prompt's range.
+-- track_features carries the artist (migration 0010), so this never touches tracks.
 tempo_fit AS (
-    SELECT t.artist_spotify_id AS spotify_id,
+    SELECT f.artist_spotify_id AS spotify_id,
            avg((f.tempo BETWEEN %(tempo_min)s::float8 AND %(tempo_max)s::float8)::int) AS fit
     FROM track_features f
-    JOIN tracks t USING (spotify_id)
-    WHERE %(tempo_min)s::float8 IS NOT NULL AND f.tempo IS NOT NULL
-    GROUP BY t.artist_spotify_id
+    WHERE %(tempo_min)s::float8 IS NOT NULL AND f.tempo IS NOT NULL AND f.artist_spotify_id IS NOT NULL
+    GROUP BY f.artist_spotify_id
     HAVING count(*) >= %(tempo_min_tracks)s
 ),
 linked_artists AS (

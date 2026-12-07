@@ -48,7 +48,7 @@ MIN_TAG_WEIGHT = 10  # Last.fm's long tail of tags below this is mostly noise
 MAX_TAG_LENGTH = 40
 
 FEATURE_COLUMNS = (
-    "spotify_id", "msd_track_id", "tempo", "key", "key_confidence", "mode", "mode_confidence",
+    "spotify_id", "artist_spotify_id", "msd_track_id", "tempo", "key", "key_confidence", "mode", "mode_confidence",
     "loudness", "time_signature", "duration", "year",
 )
 TAG_COLUMNS = ("spotify_id", "tag", "weight")
@@ -103,10 +103,11 @@ def read_summary(path: Path) -> Iterator[dict]:
                 }
 
 
-def feature_row(spotify_id: str, song: dict) -> dict:
+def feature_row(spotify_id: str, artist_id: str | None, song: dict) -> dict:
     """A track_features row; MSD writes 0 for an unknown tempo, time signature or year."""
     return {
         "spotify_id": spotify_id,
+        "artist_spotify_id": artist_id,
         "msd_track_id": song["msd_track_id"],
         "tempo": song["tempo"] or None,
         "key": song["key"],
@@ -146,7 +147,7 @@ class Matches:
                 if spotify_id in self.artist_of:
                     continue
                 self.artist_of[spotify_id] = artist_id or ""
-                yield feature_row(spotify_id, song)
+                yield feature_row(spotify_id, artist_id, song)
 
     def artist(self, msd_artist_id: str) -> str | None:
         """The catalog artist most of an MSD artist's matched tracks belong to."""
