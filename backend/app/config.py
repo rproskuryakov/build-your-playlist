@@ -23,14 +23,14 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_s: float = 15.0
 
-    # Off: /api/playlists uses full-text search only. On: hybrid search, which needs every
-    # track embedded by app.index_tracks, and embeds each prompt with Gemini.
+    # On: artists are also ranked by how close their description is to the prompt, which
+    # needs artists described and embedded by app.index_artists, and embeds each prompt.
     semantic_search: bool = False
     # Gemini embedding model (uses GEMINI_API_KEY); see app/embeddings.py before changing it.
     gemini_embedding_model: str = "gemini-embedding-2"
     # Gemini's per-minute embedding quota (each text counts) is 3000 on Tier 1, 100 on the free tier.
     gemini_embedding_texts_per_minute: int = 2900  # a little under the quota
-    embedding_dim: int = 384  # keep in step with vector(384) in db/migrations/0002_tracks.sql
+    embedding_dim: int = 384  # keep in step with vector(384) in db/migrations/0006_artists.sql
 
     spotify_client_id: str = ""
     spotify_client_secret: str = ""

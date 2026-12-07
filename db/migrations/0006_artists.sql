@@ -13,6 +13,6 @@ CREATE TABLE artists (
     similar_artists     text[] NOT NULL DEFAULT '{}',  -- "fans also like" artist names
     description         jsonb,  -- mood, energy, instrumentation, vocals, ... (see index_artists.py)
     description_version text,   -- model and prompt version that wrote it
-    embedding           vector(384),  -- of the description; same dimension as tracks.embedding
+    embedding           vector(384),  -- of the description (settings.embedding_dim)
     updated_at          timestamptz NOT NULL DEFAULT now()
 );

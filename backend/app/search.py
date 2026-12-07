@@ -1,9 +1,11 @@
 """Track search.
 
-- `search_by_criteria`: tracks by the artists who best fit the genres a parsed prompt
-  resolved to, or whom it named, at most PER_ARTIST tracks each.
-- `search_tracks`: Postgres full-text search on the raw prompt, alone or fused with
-  pgvector cosine similarity (RRF). The fallback when the prompt cannot be parsed.
+- `search_by_artists`: tracks by the best-fitting artists, at most PER_ARTIST each. Artists
+  are ranked by the genres a parsed prompt resolved to and the artists it named and, with
+  semantic search on, also by how close their description's embedding is to the
+  prompt's (app/index_artists.py); the two rankings are fused (RRF).
+- `search_tracks`: Postgres full-text search on the raw prompt. It fills the playlist when
+  the prompt cannot be parsed, or the artists above give too few tracks.
 """
 
 import logging
@@ -21,38 +23,78 @@ PER_ARTIST = 2  # most tracks one artist contributes to a playlist
 NAMED_ARTIST_BONUS = 2.0  # on top of genre fit, for tracks by an artist the prompt named
 ARTIST_GENRE_WEIGHT = 0.5  # a genre known only from a named artist counts this much
 
-CRITERIA_SQL = """
-WITH wanted(genre, weight) AS (
+# Every track of an artist carries the artist's genres, so score the few thousand artists
+# rather than the million tracks, then sample tracks of the best ones.
+WANTED_SQL = """
+wanted(genre, weight) AS (
     SELECT * FROM unnest(%(genres)s::text[], %(weights)s::float8[])
-),
--- Every track of an artist carries the artist's genres, so score the few thousand
--- artists rather than the million tracks, then sample tracks of the best ones.
-artists AS (
-    SELECT a.spotify_id,
-           (SELECT coalesce(sum(w.weight), 0) FROM wanted w WHERE w.genre = ANY(a.genres))
-           + CASE WHEN a.spotify_id = ANY(%(artist_ids)s::text[]) THEN %(bonus)s ELSE 0 END
-           AS score
-    FROM track_artists a
-    WHERE a.genres && %(genres)s::text[] OR a.spotify_id = ANY(%(artist_ids)s::text[])
-    ORDER BY score DESC, random()
-    LIMIT %(limit)s
-)
-SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url, a.score
-FROM artists a
+)"""
+
+CRITERIA_SCORE_SQL = """
+(SELECT coalesce(sum(w.weight), 0) FROM wanted w WHERE w.genre = ANY(a.genres))
++ CASE WHEN a.spotify_id = ANY(%(artist_ids)s::text[]) THEN %(bonus)s ELSE 0 END"""
+
+CRITERIA_FILTER_SQL = "a.genres && %(genres)s::text[] OR a.spotify_id = ANY(%(artist_ids)s::text[])"
+
+SAMPLE_TRACKS_SQL = """
+SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url, r.score
+FROM ranked r
 CROSS JOIN LATERAL (
     SELECT * FROM tracks t
-    WHERE t.artist_spotify_id = a.spotify_id
+    WHERE t.artist_spotify_id = r.spotify_id
     ORDER BY t.preview_url IS NULL, random()
     LIMIT %(per_artist)s
 ) t
-ORDER BY a.score DESC, random()
+ORDER BY r.score DESC, random()
 LIMIT %(limit)s
 """
+
+CRITERIA_SQL = f"""
+WITH {WANTED_SQL},
+ranked AS (
+    SELECT a.spotify_id, {CRITERIA_SCORE_SQL} AS score
+    FROM track_artists a
+    WHERE {CRITERIA_FILTER_SQL}
+    ORDER BY score DESC, random()
+    LIMIT %(limit)s
+)
+{SAMPLE_TRACKS_SQL}"""
+
+# Many artists share a genre score, so closeness to the prompt breaks those ties, and the
+# artists closest to the prompt join through the fusion even when no genre matched.
+SEMANTIC_SQL = f"""
+WITH {WANTED_SQL},
+criteria AS (
+    SELECT a.spotify_id,
+           row_number() OVER (ORDER BY {CRITERIA_SCORE_SQL} DESC, v.embedding <=> %(embedding)s NULLS LAST)
+           AS rank
+    FROM track_artists a
+    LEFT JOIN artists v ON v.spotify_id = a.spotify_id
+    WHERE {CRITERIA_FILTER_SQL}
+    ORDER BY rank
+    LIMIT %(candidates)s
+),
+semantic AS (
+    SELECT v.spotify_id, row_number() OVER (ORDER BY v.embedding <=> %(embedding)s) AS rank
+    FROM artists v
+    WHERE v.embedding IS NOT NULL
+    ORDER BY v.embedding <=> %(embedding)s
+    LIMIT %(candidates)s
+),
+ranked AS (
+    SELECT spotify_id,
+           coalesce(1.0 / (%(k)s + criteria.rank), 0) + coalesce(1.0 / (%(k)s + semantic.rank), 0) AS score
+    FROM criteria
+    FULL OUTER JOIN semantic USING (spotify_id)
+    ORDER BY score DESC
+    LIMIT %(limit)s
+)
+{SAMPLE_TRACKS_SQL}"""
 
 log = logging.getLogger(__name__)
 
 RRF_K = 60  # reciprocal-rank-fusion constant; 60 is the usual default
-CANDIDATES = 50  # how many hits each of the two searches contributes
+CANDIDATES = 50  # how many artists each of the two rankings contributes
 
 LEXICAL_SQL = """
 SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url, ts_rank_cd(t.search_tsv, q.query) AS score
@@ -61,31 +103,6 @@ WHERE %(tsquery)s <> '' AND t.search_tsv @@ q.query
 ORDER BY score DESC, t.popularity DESC NULLS LAST
 LIMIT %(limit)s
 """
-
-HYBRID_SQL = """
-WITH semantic AS (
-    SELECT id, row_number() OVER (ORDER BY embedding <=> %(embedding)s) AS rank
-    FROM tracks
-    WHERE embedding IS NOT NULL
-    ORDER BY embedding <=> %(embedding)s
-    LIMIT %(candidates)s
-),
-lexical AS (
-    SELECT t.id, row_number() OVER (ORDER BY ts_rank_cd(t.search_tsv, q.query) DESC) AS rank
-    FROM tracks t, to_tsquery('english', %(tsquery)s) AS q(query)
-    WHERE %(tsquery)s <> '' AND t.search_tsv @@ q.query
-    ORDER BY ts_rank_cd(t.search_tsv, q.query) DESC
-    LIMIT %(candidates)s
-)
-SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url,
-       coalesce(1.0 / (%(k)s + semantic.rank), 0) + coalesce(1.0 / (%(k)s + lexical.rank), 0) AS score
-FROM semantic
-FULL OUTER JOIN lexical USING (id)
-JOIN tracks t ON t.id = coalesce(semantic.id, lexical.id)
-ORDER BY score DESC, t.popularity DESC NULLS LAST
-LIMIT %(limit)s
-"""
-
 
 def build_tsquery(text: str) -> str:
     """OR together the words of a free-text prompt (a natural-language prompt rarely matches as AND)."""
@@ -106,12 +123,17 @@ def genre_weights(genres: list[str], artists: list[ArtistMatch]) -> dict[str, fl
     return weights
 
 
-def search_by_criteria(
-    conn: Connection, genres: list[str], artists: list[ArtistMatch], limit: int = 30
+def search_by_artists(
+    conn: Connection,
+    genres: list[str],
+    artists: list[ArtistMatch],
+    limit: int = 30,
+    embedding: list[float] | None = None,
 ) -> list[dict]:
-    """Tracks that fit the matched genres and artists, at most PER_ARTIST per artist."""
+    """Tracks by the artists that best fit the matched genres and artists and, when a prompt
+    embedding is given, the prompt's sound; at most PER_ARTIST tracks per artist."""
     weights = genre_weights(genres, artists)
-    if not weights and not artists:
+    if not weights and not artists and embedding is None:
         return []
     params = {
         "genres": list(weights),
@@ -121,29 +143,27 @@ def search_by_criteria(
         "per_artist": PER_ARTIST,
         "limit": limit,
     }
-    return conn.execute(CRITERIA_SQL, params).fetchall()
+    if embedding is None:
+        return conn.execute(CRITERIA_SQL, params).fetchall()
+    params |= {"embedding": np.asarray(embedding, dtype=np.float32), "candidates": CANDIDATES, "k": RRF_K}
+    return conn.execute(SEMANTIC_SQL, params).fetchall()
 
 
-def search_tracks(conn: Connection, prompt: str, limit: int = 30, embedder: Embedder | None = None) -> list[dict]:
-    """Full-text search, or hybrid search when an embedder is given.
+def prompt_embedding(embedder: Embedder, prompt: str, criteria: PromptCriteria | None) -> list[float] | None:
+    """The prompt's embedding, with the moods Gemini read into it; None when embedding fails."""
+    text = prompt
+    if criteria is not None and criteria.moods:
+        text += f" (mood: {', '.join(criteria.moods)})"
+    try:
+        return embedder.embed_query(text)
+    except (httpx.HTTPError, KeyError, ValueError) as exc:
+        log.warning("Embedding the prompt failed, searching without it: %s", exc)
+        return None
 
-    When embedding the prompt fails, full-text search answers alone.
-    """
-    params = {"tsquery": build_tsquery(prompt), "limit": limit}
-    vector = None
-    if embedder is not None:
-        try:
-            vector = embedder.embed_query(prompt)
-        except (httpx.HTTPError, KeyError, ValueError) as exc:
-            log.warning("Embedding the prompt failed, using full-text search only: %s", exc)
-    if vector is None:
-        return conn.execute(LEXICAL_SQL, params).fetchall()
-    params |= {
-        "embedding": np.asarray(vector, dtype=np.float32),
-        "candidates": CANDIDATES,
-        "k": RRF_K,
-    }
-    return conn.execute(HYBRID_SQL, params).fetchall()
+
+def search_tracks(conn: Connection, prompt: str, limit: int = 30) -> list[dict]:
+    """Full-text search on the raw prompt."""
+    return conn.execute(LEXICAL_SQL, {"tsquery": build_tsquery(prompt), "limit": limit}).fetchall()
 
 
 def playlist_tracks(
@@ -153,18 +173,19 @@ def playlist_tracks(
     limit: int = 30,
     embedder: Embedder | None = None,
 ) -> list[dict]:
-    """The playlist for a prompt: criteria search, topped up or replaced by full-text search.
+    """The playlist for a prompt: tracks of the best-fitting artists, topped up by full-text search.
 
-    `criteria` is the parsed prompt, or None when parsing failed. Full-text search fills
-    the playlist when the criteria match nothing in the catalog, or too few tracks.
+    `criteria` is the parsed prompt, or None when parsing failed. `embedder` turns on
+    semantic search. Full-text search fills the playlist when neither finds enough tracks.
     """
-    rows: list[dict] = []
+    genres: list[str] = []
+    artists: list[ArtistMatch] = []
     if criteria is not None:
-        rows = search_by_criteria(
-            conn, match_genres(conn, criteria.genres), match_artists(conn, criteria.artists), limit
-        )
+        genres, artists = match_genres(conn, criteria.genres), match_artists(conn, criteria.artists)
+    embedding = prompt_embedding(embedder, prompt, criteria) if embedder is not None else None
+    rows = search_by_artists(conn, genres, artists, limit, embedding)
     if len(rows) < limit:
         seen = {r["spotify_id"] for r in rows}
-        extra = [r for r in search_tracks(conn, prompt, limit, embedder) if r["spotify_id"] not in seen]
+        extra = [r for r in search_tracks(conn, prompt, limit) if r["spotify_id"] not in seen]
         rows += extra[: limit - len(rows)]
     return rows

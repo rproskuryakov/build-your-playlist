@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app import embeddings
-from app.embeddings import GeminiEmbedder, query_text, retry_delay_s, track_document
+from app.embeddings import GeminiEmbedder, query_text, retry_delay_s
 
 
 def reply(texts):
@@ -74,11 +74,8 @@ def test_retry_delay_backs_off_without_a_hint():
     assert retry_delay_s(httpx.Response(503, text="{}"), attempt=3) == 8.0
 
 
-def test_formats_follow_the_asymmetric_retrieval_pair():
+def test_queries_use_the_search_result_task():
     assert query_text("x") == "task: search result | query: x"
-    assert track_document("Blue", "Ásgeir", ["icelandic folk"]) == (
-        "title: Blue | text: Blue by Ásgeir. Genres: icelandic folk"
-    )
 
 
 def test_dropped_connections_are_retried(monkeypatch):

@@ -1,12 +1,16 @@
+import pytest
+
 from app.matching import ArtistMatch
 from app.prompt_parser import PromptCriteria
 from app.search import (
     ARTIST_GENRE_WEIGHT,
     CRITERIA_SQL,
     PER_ARTIST,
+    SEMANTIC_SQL,
     genre_weights,
     playlist_tracks,
-    search_by_criteria,
+    prompt_embedding,
+    search_by_artists,
 )
 
 
@@ -30,9 +34,9 @@ def test_genre_weights_favour_earlier_genres_and_then_artist_genres():
     assert weights == {"french hip hop": 1.0, "boom bap": 0.8, "rap marseille": ARTIST_GENRE_WEIGHT}
 
 
-def test_search_by_criteria_passes_weights_and_artist_ids():
+def test_search_by_artists_passes_weights_and_artist_ids():
     conn = FakeConn([{"spotify_id": "t1"}])
-    rows = search_by_criteria(conn, ["boom bap"], [ArtistMatch("a1", "IAM", ["french hip hop"])], limit=5)
+    rows = search_by_artists(conn, ["boom bap"], [ArtistMatch("a1", "IAM", ["french hip hop"])], limit=5)
     assert rows == [{"spotify_id": "t1"}]
     sql, params = conn.calls[0]
     assert sql == CRITERIA_SQL
@@ -42,14 +46,50 @@ def test_search_by_criteria_passes_weights_and_artist_ids():
     assert params["per_artist"] == PER_ARTIST and params["limit"] == 5
 
 
-def test_search_by_criteria_without_criteria_runs_no_query():
+def test_search_by_artists_without_criteria_or_embedding_runs_no_query():
     conn = FakeConn()
-    assert search_by_criteria(conn, [], []) == [] and conn.calls == []
+    assert search_by_artists(conn, [], []) == [] and conn.calls == []
+
+
+def test_search_by_artists_with_an_embedding_fuses_the_rankings():
+    conn = FakeConn([{"spotify_id": "t1"}])
+    assert search_by_artists(conn, [], [], limit=5, embedding=[0.1, 0.2]) == [{"spotify_id": "t1"}]
+    sql, params = conn.calls[0]
+    assert sql == SEMANTIC_SQL and params["embedding"].tolist() == pytest.approx([0.1, 0.2])
+    assert params["genres"] == [] and params["k"] == 60
 
 
 def test_criteria_sql_scores_artists_and_samples_their_tracks():
     assert "FROM track_artists a" in CRITERIA_SQL
     assert "CROSS JOIN LATERAL" in CRITERIA_SQL and "LIMIT %(per_artist)s" in CRITERIA_SQL
+
+
+def test_semantic_sql_breaks_genre_ties_by_closeness_and_fuses_with_the_closest_artists():
+    assert "v.embedding <=> %(embedding)s NULLS LAST" in SEMANTIC_SQL
+    assert "FULL OUTER JOIN semantic USING (spotify_id)" in SEMANTIC_SQL
+
+
+class Embedder:
+    def __init__(self, fail=False):
+        self.texts, self.fail = [], fail
+
+    def embed_query(self, text):
+        import httpx
+
+        if self.fail:
+            raise httpx.ConnectError("down")
+        self.texts.append(text)
+        return [1.0]
+
+
+def test_prompt_embedding_adds_the_parsed_moods():
+    embedder = Embedder()
+    assert prompt_embedding(embedder, "rainy day", PromptCriteria(moods=["melancholic", "calm"])) == [1.0]
+    assert embedder.texts == ["rainy day (mood: melancholic, calm)"]
+
+
+def test_prompt_embedding_is_none_when_embedding_fails():
+    assert prompt_embedding(Embedder(fail=True), "rainy day", None) is None
 
 
 def track(tid):
@@ -63,15 +103,16 @@ def patch_search(monkeypatch, criteria_rows, text_rows):
     monkeypatch.setattr(search, "match_genres", lambda conn, names: names)
     monkeypatch.setattr(search, "match_artists", lambda conn, names: [])
 
-    def by_criteria(conn, genres, artists, limit):
+    def by_artists(conn, genres, artists, limit, embedding=None):
         calls["criteria"] = genres
-        return [track(t) for t in criteria_rows]
+        calls["embedding"] = embedding
+        return [track(t) for t in criteria_rows] if genres or embedding else []
 
-    def by_text(conn, prompt, limit, embedder=None):
+    def by_text(conn, prompt, limit):
         calls["text"] = prompt
         return [track(t) for t in text_rows]
 
-    monkeypatch.setattr(search, "search_by_criteria", by_criteria)
+    monkeypatch.setattr(search, "search_by_artists", by_artists)
     monkeypatch.setattr(search, "search_tracks", by_text)
     return calls
 
@@ -80,7 +121,7 @@ def test_playlist_uses_criteria_alone_when_they_fill_it(monkeypatch):
     calls = patch_search(monkeypatch, ["a", "b"], ["x"])
     rows = playlist_tracks(None, "prompt", PromptCriteria(genres=["boom bap"]), limit=2)
     assert [r["spotify_id"] for r in rows] == ["a", "b"]
-    assert calls == {"criteria": ["boom bap"]}
+    assert calls == {"criteria": ["boom bap"], "embedding": None}
 
 
 def test_playlist_tops_up_with_full_text_results_it_does_not_have(monkeypatch):
@@ -90,20 +131,11 @@ def test_playlist_tops_up_with_full_text_results_it_does_not_have(monkeypatch):
 
 
 def test_playlist_falls_back_to_full_text_without_criteria(monkeypatch):
-    calls = patch_search(monkeypatch, ["a"], ["x"])
+    patch_search(monkeypatch, ["a"], ["x"])
     assert [r["spotify_id"] for r in playlist_tracks(None, "prompt", None, limit=2)] == ["x"]
-    assert "criteria" not in calls
 
 
-def test_full_text_answers_alone_when_embedding_the_prompt_fails():
-    import httpx
-
-    from app.search import LEXICAL_SQL, search_tracks
-
-    class Failing:
-        def embed_query(self, text):
-            raise httpx.ConnectError("down")
-
-    conn = FakeConn([{"spotify_id": "t1"}])
-    assert search_tracks(conn, "boom bap", 5, Failing()) == [{"spotify_id": "t1"}]
-    assert conn.calls[0][0] == LEXICAL_SQL
+def test_playlist_searches_by_the_prompt_embedding_without_criteria(monkeypatch):
+    calls = patch_search(monkeypatch, ["a", "b"], ["x"])
+    rows = playlist_tracks(None, "prompt", None, limit=2, embedder=Embedder())
+    assert [r["spotify_id"] for r in rows] == ["a", "b"] and calls["embedding"] == [1.0]

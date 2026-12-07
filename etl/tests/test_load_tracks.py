@@ -49,10 +49,9 @@ def test_read_rows_keeps_the_first_artist_for_a_shared_track_id():
     assert [r["artist"] for r in read_rows(lines)] == ["First"]
 
 
-def test_upsert_sql_clears_stale_embeddings():
+def test_upsert_sql_updates_every_column():
     assert "ON CONFLICT (spotify_id)" in UPSERT_SQL
     assert all(c in UPSERT_SQL for c in COLUMNS)
-    assert "THEN NULL ELSE tracks.embedding" in UPSERT_SQL
 
 
 def test_load_refreshes_the_genre_and_artist_views():

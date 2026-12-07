@@ -14,9 +14,8 @@ Each artist with tracks also gets a row in `artists`: the profile facts (genres,
 years and titles, "fans also like") that ground the description `app.index_artists` (in
 backend/) writes. When those facts change, the description and its embedding are cleared.
 
-Rows are upserted on `spotify_id`. When a track's title, artist or genres change, its
-embedding is cleared so `app.index_tracks` (in backend/) recomputes it. The
-`track_genres` and `track_artists` views are refreshed afterwards.
+Rows are upserted on `spotify_id`. The `track_genres` and `track_artists` views are
+refreshed afterwards.
 
     uv run python -m etl_tracks.load                     # read the file from R2
     uv run python -m etl_tracks.load --file profiles.jsonl.gz
@@ -76,11 +75,7 @@ UPSERT_SQL = f"""
 INSERT INTO tracks ({", ".join(COLUMNS)})
 SELECT DISTINCT ON (spotify_id) {", ".join(COLUMNS)} FROM tracks_stage ORDER BY spotify_id
 ON CONFLICT (spotify_id) DO UPDATE SET
-    {", ".join(f"{c} = EXCLUDED.{c}" for c in COLUMNS if c != "spotify_id")},
-    embedding = CASE
-        WHEN (tracks.title, tracks.artist, tracks.genres)
-             IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.artist, EXCLUDED.genres)
-        THEN NULL ELSE tracks.embedding END
+    {", ".join(f"{c} = EXCLUDED.{c}" for c in COLUMNS if c != "spotify_id")}
 """
 
 

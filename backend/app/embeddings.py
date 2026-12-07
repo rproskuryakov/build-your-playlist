@@ -2,13 +2,14 @@
 
 gemini-embedding-2 takes no task_type parameter: the task is written into the text
 (https://aistudio.google.com/docs/embeddings#task-types-embeddings-2). Search prompts
-are embedded as "task: search result | query: ..." and tracks as "title: ... | text: ...",
-which is the asymmetric-retrieval pair; mixing in other formats degrades results.
+are embedded as "task: search result | query: ..." and artist descriptions as
+"title: ... | text: ...", which is the asymmetric-retrieval pair; mixing in other formats
+degrades results.
 
 Vectors are requested at settings.embedding_dim dimensions, which must match the
-`vector(...)` column in db/migrations/0002_tracks.sql. gemini-embedding-2 normalizes
+`vector(...)` column in db/migrations/0006_artists.sql. gemini-embedding-2 normalizes
 reduced-size vectors itself. Changing the model or the dimension means re-embedding
-every track: `UPDATE tracks SET embedding = NULL`, then `python -m app.index_tracks`.
+every artist: `UPDATE artists SET embedding = NULL`, then `python -m app.index_artists`.
 """
 
 import logging
@@ -77,7 +78,7 @@ class GeminiEmbedder:
         return self._embed_batch([query_text(text)], max_attempts=2)[0]
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        """Texts already in document format (see track_document), in input order.
+        """Texts already in document format (see artist_document), in input order.
 
         Paced to the per-minute quota, and waits out rate limits and dropped connections,
         so a bulk run slows down rather than fails.
@@ -145,11 +146,6 @@ def get_embedder() -> Embedder:
 
 def query_text(prompt: str) -> str:
     return f"task: search result | query: {prompt}"
-
-
-def track_document(title: str, artist: str, genres: list[str]) -> str:
-    """The text that represents a track in the embedding space."""
-    return f"title: {title} | text: {title} by {artist}. Genres: {', '.join(genres)}"
 
 
 def artist_document(genres: list[str], description: dict) -> str:
