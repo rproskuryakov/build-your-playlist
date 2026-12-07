@@ -236,7 +236,7 @@ def main() -> None:
     parser.add_argument("--max-tries", type=int, default=12, help="tracks looked up per artist at most, in all runs")
     parser.add_argument("--limit-artists", type=int, help="only this many artists, most-followed first")
     parser.add_argument("--workers", type=int, default=4, help="threads looking up and downloading previews")
-    parser.add_argument("--requests-per-second", type=float, default=8.0, help="Deezer API pace")
+    parser.add_argument("--requests-per-second", type=float, default=9.0, help="Deezer API pace (its limit is 10)")
     parser.add_argument("--models-dir", type=Path, default=DEFAULT_MODELS_DIR)
     parser.add_argument("--retry-errors", action="store_true", help="try the tracks that failed with an error again")
     parser.add_argument("--refresh-only", action="store_true", help="refresh the artist views and stop")

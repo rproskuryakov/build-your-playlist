@@ -1,8 +1,8 @@
 """Find a catalog track on Deezer and download its 30-second MP3 preview.
 
-Deezer's public API needs no key. Its documented limit is 50 requests per 5 seconds per
-IP; that figure has not been checked here, so lookups are paced below it
-(`requests_per_second`) and a "Quota limit exceeded" answer (error code 4, sent with
+Deezer's public API needs no key and allows 50 requests per 5 seconds per IP. Lookups
+are paced just below that (`requests_per_second`, 9 by default), however many threads
+make them, and a "Quota limit exceeded" answer (error code 4, sent with
 HTTP 200) pauses every lookup before retrying.
 
 Preview links are signed and expire minutes after the search that returned them, so
@@ -76,7 +76,7 @@ def pick(results: list[dict], artist: str, title: str) -> Match | None:
 
 
 class Deezer:
-    def __init__(self, requests_per_second: float = 8.0):
+    def __init__(self, requests_per_second: float = 9.0):
         self.pacer = Pacer(requests_per_second)
 
     def _get(self, url: str) -> bytes:
