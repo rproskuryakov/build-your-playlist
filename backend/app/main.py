@@ -12,6 +12,7 @@ from . import apple_music, fixtures, spotify
 from .config import settings
 from .db import get_pool
 from .embeddings import get_embedder
+from .prompt_parser import parse_prompt
 from .schemas import (
     AppleMusicToken,
     PlaylistRequest,
@@ -22,7 +23,7 @@ from .schemas import (
     SavePlaylistResponse,
     Track,
 )
-from .search import search_tracks
+from .search import playlist_tracks
 
 app = FastAPI(title="Build your playlist")
 
@@ -66,8 +67,10 @@ def get_searcher() -> Searcher:
         return fixtures.search
 
     def run(prompt: str, limit: int) -> list[dict]:
+        criteria = parse_prompt(prompt)  # before taking a connection: it waits on Gemini
+        embedder = get_embedder() if settings.semantic_search else None
         with get_pool().connection() as conn:
-            return search_tracks(conn, prompt, limit, get_embedder() if settings.semantic_search else None)
+            return playlist_tracks(conn, prompt, criteria, limit, embedder)
 
     return run
 

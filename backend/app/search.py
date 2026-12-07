@@ -12,7 +12,8 @@ import numpy as np
 from psycopg import Connection
 
 from .embeddings import Embedder
-from .matching import ArtistMatch
+from .matching import ArtistMatch, match_artists, match_genres
+from .prompt_parser import PromptCriteria
 
 PER_ARTIST = 2  # most tracks one artist contributes to a playlist
 NAMED_ARTIST_BONUS = 2.0  # on top of genre fit, for tracks by an artist the prompt named
@@ -130,3 +131,27 @@ def search_tracks(conn: Connection, prompt: str, limit: int = 30, embedder: Embe
         "k": RRF_K,
     }
     return conn.execute(HYBRID_SQL, params).fetchall()
+
+
+def playlist_tracks(
+    conn: Connection,
+    prompt: str,
+    criteria: PromptCriteria | None,
+    limit: int = 30,
+    embedder: Embedder | None = None,
+) -> list[dict]:
+    """The playlist for a prompt: criteria search, topped up or replaced by full-text search.
+
+    `criteria` is the parsed prompt, or None when parsing failed. Full-text search fills
+    the playlist when the criteria match nothing in the catalog, or too few tracks.
+    """
+    rows: list[dict] = []
+    if criteria is not None:
+        rows = search_by_criteria(
+            conn, match_genres(conn, criteria.genres), match_artists(conn, criteria.artists), limit
+        )
+    if len(rows) < limit:
+        seen = {r["spotify_id"] for r in rows}
+        extra = [r for r in search_tracks(conn, prompt, limit, embedder) if r["spotify_id"] not in seen]
+        rows += extra[: limit - len(rows)]
+    return rows

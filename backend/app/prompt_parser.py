@@ -6,6 +6,7 @@ no API key or the call fails, and the caller falls back to full-text search.
 """
 
 import logging
+import time
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -13,6 +14,9 @@ from pydantic import BaseModel, Field, ValidationError
 from .config import settings
 
 log = logging.getLogger(__name__)
+
+RETRY_STATUSES = {429, 503}
+RETRY_DELAY_S = 0.5
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -79,16 +83,25 @@ def criteria_from_response(data: dict) -> PromptCriteria:
 def parse_prompt(prompt: str, client: httpx.Client | None = None) -> PromptCriteria | None:
     if not settings.gemini_api_key:
         return None
-    client = client or httpx.Client()
+    if client is None:
+        with httpx.Client() as own_client:
+            return parse_prompt(prompt, own_client)
     try:
-        response = client.post(
-            API_URL.format(model=settings.gemini_model),
-            headers={"x-goog-api-key": settings.gemini_api_key},
-            json=request_body(prompt),
-            timeout=settings.gemini_timeout_s,
-        )
+        response = _post(client, prompt)
+        if response.status_code in RETRY_STATUSES:  # overloaded or rate limited: often brief
+            time.sleep(RETRY_DELAY_S)
+            response = _post(client, prompt)
         response.raise_for_status()
         return criteria_from_response(response.json())
     except (httpx.HTTPError, KeyError, IndexError, ValidationError, ValueError) as exc:
         log.warning("Gemini prompt parsing failed, falling back to full-text search: %s", exc)
         return None
+
+
+def _post(client: httpx.Client, prompt: str) -> httpx.Response:
+    return client.post(
+        API_URL.format(model=settings.gemini_model),
+        headers={"x-goog-api-key": settings.gemini_api_key},
+        json=request_body(prompt),
+        timeout=settings.gemini_timeout_s,
+    )

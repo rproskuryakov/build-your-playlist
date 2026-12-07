@@ -50,3 +50,24 @@ def test_parse_prompt_returns_none_on_failure(response):
 def test_parse_prompt_returns_none_without_a_key(monkeypatch):
     monkeypatch.setattr(settings, "gemini_api_key", "")
     assert parse_prompt("anything", client(lambda request: pytest.fail("no request expected"))) is None
+
+
+def test_parse_prompt_retries_once_when_gemini_is_overloaded(monkeypatch):
+    monkeypatch.setattr(prompt_parser, "RETRY_DELAY_S", 0)
+    replies = iter([
+        httpx.Response(503, json={"error": {"message": "high demand"}}),
+        httpx.Response(200, json=gemini_reply({"genres": ["boom bap"], "artists": [], "moods": []})),
+    ])
+    assert parse_prompt("boom bap", client(lambda request: next(replies))).genres == ["boom bap"]
+
+
+def test_parse_prompt_gives_up_after_one_retry(monkeypatch):
+    monkeypatch.setattr(prompt_parser, "RETRY_DELAY_S", 0)
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, json={})
+
+    assert parse_prompt("anything", client(handler)) is None
+    assert len(calls) == 2
