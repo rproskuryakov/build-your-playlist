@@ -1,6 +1,6 @@
 import json
 
-from etl_tracks.load import COLUMNS, UPSERT_SQL, artist_tracks, read_rows
+from etl_tracks.load import COLUMNS, UPSERT_SQL, artist_tracks, load, read_rows
 
 
 def track(tid, title):
@@ -45,3 +45,34 @@ def test_upsert_sql_clears_stale_embeddings():
     assert "ON CONFLICT (spotify_id)" in UPSERT_SQL
     assert all(c in UPSERT_SQL for c in COLUMNS)
     assert "THEN NULL ELSE tracks.embedding" in UPSERT_SQL
+
+
+def test_load_refreshes_the_genre_vocabulary():
+    executed = []
+
+    class Copy:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def write_row(self, row):
+            pass
+
+    class Cursor(Copy):
+        def execute(self, sql):
+            executed.append(sql)
+
+        def copy(self, sql):
+            return Copy()
+
+    class Conn:
+        def cursor(self):
+            return Cursor()
+
+        def commit(self):
+            pass
+
+    assert load(Conn(), [{c: None for c in COLUMNS}]) == 1
+    assert executed[-1] == "REFRESH MATERIALIZED VIEW track_genres"

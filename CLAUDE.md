@@ -42,7 +42,7 @@ Scraper (`scraper/`, Scrapy + uv):
 
 ETL (`etl/`, uv): `uv run python -m etl_genres.sync` upserts `scraper.genres` from MongoDB into the Postgres `genres` table. `uv run python -m etl_tracks.load` downloads `everynoise/parsed/artist_profiles.jsonl.gz` from R2 (or reads `--file <path>`) and upserts it into `tracks` (about 1.17M rows, a minute): each artist's own tracks with the artist's genres, one per song title, skipping `appears_on` releases. Changed tracks get their embedding cleared. `uv run pytest` runs the tests, which cover only the mapping and the SQL text, not a live Postgres.
 
-Local data: `docker compose up -d db` (pulling the image is slow here), then `etl_tracks.load`, then `uv run python -m app.index_tracks` in `backend/`: about 150 tracks/s on this Mac's CPU, so over two hours for all of them; it resumes where it stopped. For a bulk run, drop `tracks_embedding_idx` first (updating the HNSW index on every write cuts throughput by more than half) and recreate it from `db/migrations/0002_tracks.sql` afterwards, with `SET maintenance_work_mem = '2GB'`.
+Local data: `docker compose up -d db` (pulling the image is slow here; migrations run only on an empty volume, so apply a new one by hand with `docker compose exec -T db psql -U postgres -d playlist < db/migrations/<file>.sql`), then `etl_tracks.load`, then `uv run python -m app.index_tracks` in `backend/`: about 150 tracks/s on this Mac's CPU, so over two hours for all of them; it resumes where it stopped. For a bulk run, drop `tracks_embedding_idx` first (updating the HNSW index on every write cuts throughput by more than half) and recreate it from `db/migrations/0002_tracks.sql` afterwards, with `SET maintenance_work_mem = '2GB'`.
 
 ## Project
 

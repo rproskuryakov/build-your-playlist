@@ -11,7 +11,8 @@ Each track is credited to the profile's artist and tagged with that artist's gen
 - A track id seen under several artists keeps the first artist read.
 
 Rows are upserted on `spotify_id`. When a track's title, artist or genres change, its
-embedding is cleared so `app.index_tracks` (in backend/) recomputes it.
+embedding is cleared so `app.index_tracks` (in backend/) recomputes it. The
+`track_genres` view is refreshed afterwards.
 
     uv run python -m etl_tracks.load                     # read the file from R2
     uv run python -m etl_tracks.load --file profiles.jsonl.gz
@@ -111,6 +112,8 @@ def load(conn, rows: Iterable[dict]) -> int:
                 copy.write_row([row[c] for c in COLUMNS])
                 n += 1
         cur.execute(UPSERT_SQL)
+        # The genre vocabulary the backend matches prompts against (migration 0003).
+        cur.execute("REFRESH MATERIALIZED VIEW track_genres")
     conn.commit()
     return n
 
