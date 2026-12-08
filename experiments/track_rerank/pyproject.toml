@@ -1,0 +1,28 @@
+[project]
+name = "track-rerank-experiment"
+version = "0.1.0"
+description = "Compare text-audio models as a second-stage track reranker for playlist search"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "einops>=0.8.2",
+    "httpx>=0.29.0",
+    "librosa>=1.0.1",
+    "muq>=0.1.0",
+    "numpy>=2.5.5",
+    "omegaconf>=2.4.0",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.4",
+    "soundfile>=0.14.0",
+    "torch>=2.15.0",
+    "torchaudio>=2.11.1",
+    "transformers>=4.50,<5",
+]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+# common.py puts the backend and ETL folders on sys.path, so it is imported before them.
+ignore = ["I001"]
