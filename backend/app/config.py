@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     apple_private_key: str = ""  # contents of the .p8 file; literal "\\n" sequences are accepted
     apple_storefront: str = "us"
 
+    # Shared with the Cloudflare Worker, which sends it as X-Proxy-Secret on every /api/*
+    # request. When set, /api/* requests without it are refused, so the Worker's rate limit
+    # cannot be bypassed by calling the backend directly, and the client IP is read from the
+    # Worker's X-Client-IP header. Leave empty in local development.
+    proxy_secret: str = ""
+    # Playlists per client IP per UTC day, and for the whole site per day (0 turns a cap off).
+    # Bursts are limited per minute by the Worker (wrangler.jsonc).
+    playlists_per_ip_per_day: int = 100
+    playlists_per_day: int = 3000
+
     # Signs the session cookie that holds the user's Spotify token. Change outside dev.
     session_secret: str = "dev-only-change-me"
     session_https_only: bool = False  # set true in production (served over HTTPS)

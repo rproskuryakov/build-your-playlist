@@ -120,3 +120,64 @@ def test_fixture_mode_serves_playlists_without_a_database(monkeypatch):
     r = TestClient(app).post("/api/playlists", json={"prompt": "rainy sunday acoustic", "limit": 5})
     assert r.status_code == 200 and len(r.json()["tracks"]) == 5
     assert all(len(t["spotifyId"]) == 22 for t in r.json()["tracks"])
+
+
+def test_daily_limit_per_ip_answers_429(client, monkeypatch):
+    monkeypatch.setattr("app.main.playlist_limiter.per_ip", 2)
+    codes = [client.post("/api/playlists", json={"prompt": "x"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    r = client.post("/api/playlists", json={"prompt": "x"})
+    assert r.json()["detail"]["scope"] == "ip" and int(r.headers["retry-after"]) > 0
+
+
+def test_proxy_secret_guards_api_but_not_health(client, monkeypatch):
+    monkeypatch.setattr("app.main.settings.proxy_secret", "s3cret")
+    assert client.post("/api/playlists", json={"prompt": "x"}).status_code == 403
+    assert client.post("/api/playlists", json={"prompt": "x"}, headers={"X-Proxy-Secret": "nope"}).status_code == 403
+    assert client.post("/api/playlists", json={"prompt": "x"}, headers={"X-Proxy-Secret": "s3cret"}).status_code == 200
+    assert client.get("/health").status_code == 200
+
+
+def test_limit_counts_the_forwarded_ip_only_behind_the_worker(client, monkeypatch):
+    monkeypatch.setattr("app.main.playlist_limiter.per_ip", 1)
+    # Without the proxy secret, X-Client-IP is ignored: a client cannot dodge the limit with it.
+    assert client.post("/api/playlists", json={"prompt": "x"}, headers={"X-Client-IP": "1.1.1.1"}).status_code == 200
+    assert client.post("/api/playlists", json={"prompt": "x"}, headers={"X-Client-IP": "2.2.2.2"}).status_code == 429
+    monkeypatch.setattr("app.main.settings.proxy_secret", "s")
+    for ip in ("1.1.1.1", "2.2.2.2"):
+        r = client.post("/api/playlists", json={"prompt": "x"}, headers={"X-Proxy-Secret": "s", "X-Client-IP": ip})
+        assert r.status_code == 200
+
+
+def _log_in(monkeypatch, client, me: httpx.MockTransport | None = None):
+    """Go through /login and /callback with Spotify's side faked; returns the callback response."""
+    monkeypatch.setattr("app.main.settings.spotify_client_id", "id")
+    monkeypatch.setattr("app.main.spotify.new_state", lambda: "st")
+    monkeypatch.setattr("app.main.spotify.exchange_code", lambda code: {"access_token": "t", "expires_in": 3600})
+    real = spotify.check_access
+    me = me or httpx.MockTransport(lambda req: httpx.Response(200, json={"id": "u1"}))
+    monkeypatch.setattr("app.main.spotify.check_access", lambda token: real(token, httpx.Client(transport=me)))
+    client.get("/api/spotify/login", follow_redirects=False)  # stores the state in the session
+    return client.get("/api/spotify/callback?code=c&state=st", follow_redirects=False)
+
+
+@pytest.mark.parametrize(("me_status", "result"), [(200, "connected"), (403, "not_allowed"), (500, "error")])
+def test_callback_checks_the_user_is_allowed(client, monkeypatch, me_status, result):
+    r = _log_in(monkeypatch, client, httpx.MockTransport(lambda req: httpx.Response(me_status, json={"id": "u1"})))
+    assert r.headers["location"].endswith(f"?spotify={result}")
+
+
+def test_saving_as_a_user_spotify_refuses_answers_403(client, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise spotify.NotAllowed("403")
+
+    _log_in(monkeypatch, client)
+    monkeypatch.setattr("app.main.spotify.create_playlist", refuse)
+    r = client.post("/api/spotify/playlists", json={"name": "x", "track_ids": ["abc"]})
+    assert r.status_code == 403 and r.json()["detail"]["reason"] == "not_allowed"
+
+
+def test_create_playlist_raises_not_allowed_on_403():
+    c = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(403, json={})))
+    with pytest.raises(spotify.NotAllowed):
+        spotify.create_playlist("tok", "n", "d", ["t1"], client=c)

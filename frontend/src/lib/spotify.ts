@@ -8,6 +8,10 @@ export class LoginRequired extends Error {
   }
 }
 
+/** Shown when Spotify refuses an account that is not on the app's Development Mode allowlist. */
+export const SPOTIFY_NOT_ALLOWED =
+  'Saving to Spotify is open to invited accounts while this demo is in testing. Use the Spotify links on each track instead.';
+
 export async function createSpotifyPlaylist(name: string, description: string, tracks: Track[]): Promise<string> {
   const ids = tracks.map((t) => t.spotifyId).filter((id): id is string => !!id);
   if (ids.length === 0) throw new Error('These tracks have no Spotify ids, so there is nothing to add.');
@@ -20,6 +24,10 @@ export async function createSpotifyPlaylist(name: string, description: string, t
   if (res.status === 401) {
     const body = await res.json().catch(() => null);
     throw new LoginRequired(`${API_URL}${body?.detail?.login_url ?? '/api/spotify/login'}`);
+  }
+  if (res.status === 403) {
+    const body = await res.json().catch(() => null);
+    if (body?.detail?.reason === 'not_allowed') throw new Error(SPOTIFY_NOT_ALLOWED);
   }
   if (!res.ok) throw new Error('Spotify could not create the playlist. Try again.');
   return (await res.json()).url as string;

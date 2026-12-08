@@ -88,3 +88,20 @@ def test_tempo_range_fills_open_ends_swaps_reversed_bounds_and_drops_implausible
     assert parse_tempo(120, None).tempo == (120, prompt_parser.MAX_TEMPO)
     assert parse_tempo(180, 150).tempo == (150, 180)
     assert parse_tempo(5, 1000).tempo is None
+
+
+def test_parse_prompt_caches_answers_but_not_failures():
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(400)
+        return httpx.Response(200, json=gemini_reply({"genres": ["boom bap"]}))
+
+    c = client(handler)
+    assert parse_prompt("Boom  bap", c) is None  # a failure is not cached
+    first = parse_prompt("boom bap", c)
+    first.genres.append("changed by a caller")
+    assert parse_prompt("  BOOM bap ", c).genres == ["boom bap"]
+    assert len(calls) == 2

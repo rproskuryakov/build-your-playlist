@@ -19,7 +19,7 @@ Backend (`backend/`, managed with uv):
 - `uv run python -m app.evaluate`: run the 42 prompts in `eval/prompts.toml` with `SEMANTIC_SEARCH` off and on, and score each playlist: genre fit, expected-artist recall, avoided genres, distinct artists, and a Gemini judge's 0–2 rating of each artist (from name, genres and titles, not the generated description). Parsed prompts and ratings are cached in `eval/criteria_cache.json` and `eval/judgments.json` (committed) and random tie-breaks are seeded, so reruns are repeatable and take under a minute. `--check` lists prompt names missing from the catalog; `--out run.json` saves the playlists. For mood and activity prompts the judge is the better measure: genre lists are a weak proxy there.
 - Settings come from `backend/.env` or the repo-root `.env` (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SESSION_SECRET`, `DATABASE_URL`; see `app/config.py`).
 
-- `docker build -t playlist-backend backend`, then run with the settings as environment variables (`DATABASE_URL`, `SPOTIFY_*`, `SESSION_SECRET`, and so on). The image listens on `$PORT` (default 8000) and has a `/health` check. It has not been built on this machine, because Docker hangs here.
+- `docker build -t playlist-backend backend`, then run with the settings as environment variables (`DATABASE_URL`, `SPOTIFY_*`, `SESSION_SECRET`, and so on). The image listens on `$PORT` (default 8000) and has a `/health` check. The Gemini key is in the repo-root `.env` and `backend/.env` sets `USE_FIXTURES=true`, so pass both env files and `-e USE_FIXTURES=false` to run it against Postgres (`host.docker.internal` from the container).
 
 Frontend (`frontend/`):
 - `npm install`, `npm run dev` (:4321), `npm run build`
@@ -30,6 +30,8 @@ Cloudflare (`frontend/`): the static Astro build is served by Cloudflare static 
 - `npm run cf:dev`: build, then run the Worker locally on :8787 (reads `.dev.vars`, copy `.dev.vars.example`)
 - `npm run deploy`: build and deploy (needs `npx wrangler login`)
 - After deploying, set the backend's `FRONTEND_URL`, `CORS_ORIGINS`, `SPOTIFY_REDIRECT_URI` and `SESSION_HTTPS_ONLY` to the Cloudflare domain (see `backend/.env.example`), and register that redirect URI in the Spotify dashboard.
+- Rate limits on `POST /api/playlists`: the Worker's `PLAYLIST_LIMITER` binding allows 6 a minute per IP (`wrangler.jsonc`). The backend allows `PLAYLISTS_PER_IP_PER_DAY` (100) per IP and `PLAYLISTS_PER_DAY` (3000) in total, counted in memory (`app/limits.py`; one instance, reset on restart). The Worker sends `X-Proxy-Secret` (`npx wrangler secret put PROXY_SECRET`) and `X-Client-IP`. With the backend's `PROXY_SECRET` set, `/api/*` refuses requests without the secret (`/health` stays open), and only then is `X-Client-IP` trusted. Parsed prompts are cached in memory (`prompt_parser.parse_prompt`, 1000 entries), so repeated prompts skip Gemini.
+- Spotify in Development Mode lets anyone log in but answers 403 for accounts not on the dashboard's allowlist. `/callback` checks `GET /me` and redirects with `?spotify=not_allowed`, and saving answers 403 with `reason: not_allowed`. The frontend explains both.
 
 Scraper (`scraper/`, Scrapy + uv):
 - `uv run scrapy crawl genres -O out.json`: parse the everynoise.com genre map. `ROBOTS_TXT_OBEY` is on, and scraped genres are upserted into MongoDB (`scraper.genres`) by `MongoPipeline`.

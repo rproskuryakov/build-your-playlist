@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { examplePrompts, fixtureTracks } from '../fixtures/playlist';
 import { API_URL, USE_FIXTURES } from '../lib/api';
-import { takeRememberedPlaylist } from '../lib/spotify';
+import { SPOTIFY_NOT_ALLOWED, takeRememberedPlaylist } from '../lib/spotify';
 import type { Track } from '../lib/types';
 import SaveButtons from './SaveButtons';
 
@@ -20,6 +20,11 @@ async function fetchPlaylist(prompt: string): Promise<Track[]> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt }),
   });
+  if (res.status === 429) {
+    // The Worker (per minute) and the backend (per day) both answer with a message to show.
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.detail?.message ?? "You've reached the demo's limit. Try again later.");
+  }
   if (!res.ok) throw new Error(`The server answered with ${res.status}. Try again in a moment.`);
   const data: { tracks: Track[] } = await res.json();
   return data.tracks;
@@ -48,6 +53,7 @@ export default function PlaylistBuilder() {
       setRound((r) => r + 1);
     }
     if (result === 'connected' && saved) setResumeSpotify(true);
+    else if (result === 'not_allowed') setError(SPOTIFY_NOT_ALLOWED);
     else if (result !== 'connected') setError('Spotify login did not finish. Try saving again.');
   }, []);
 

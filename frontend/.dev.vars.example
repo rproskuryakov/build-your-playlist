@@ -1,2 +1,4 @@
 # Used by `npm run cf:dev` (local Worker). Not committed.
 BACKEND_URL=http://127.0.0.1:8000
+# Optional locally; if set, set the same PROXY_SECRET in backend/.env.
+# PROXY_SECRET=

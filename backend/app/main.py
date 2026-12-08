@@ -1,3 +1,4 @@
+import hmac
 import time
 from collections.abc import Callable
 from typing import Annotated
@@ -5,13 +6,14 @@ from typing import Annotated
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import apple_music, fixtures, spotify
 from .config import settings
 from .db import get_pool
 from .embeddings import get_embedder
+from .limits import DailyLimiter, LimitExceeded
 from .prompt_parser import parse_prompt
 from .schemas import (
     AppleMusicToken,
@@ -40,6 +42,46 @@ app.add_middleware(SessionMiddleware,
     https_only=settings.session_https_only,
     max_age=3600,
 )
+
+
+@app.middleware("http")
+async def require_proxy_secret(request: Request, call_next):
+    """With PROXY_SECRET set, /api/* answers only requests the Cloudflare Worker forwarded.
+
+    /health stays open for the host's health check, which calls the backend directly.
+    """
+    if settings.proxy_secret and request.url.path.startswith("/api/"):
+        sent = request.headers.get("x-proxy-secret", "")
+        if not hmac.compare_digest(sent.encode(), settings.proxy_secret.encode()):
+            return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    return await call_next(request)
+
+
+def client_ip(request: Request) -> str:
+    """The visitor's IP: from the Worker's X-Client-IP header when requests come through it
+    (PROXY_SECRET set, so the header cannot be forged), else the connecting address."""
+    if settings.proxy_secret and (ip := request.headers.get("x-client-ip")):
+        return ip
+    return request.client.host if request.client else "unknown"
+
+
+playlist_limiter = DailyLimiter(settings.playlists_per_ip_per_day, settings.playlists_per_day)
+
+LIMIT_MESSAGES = {
+    "ip": "You've reached today's limit for playlists from this demo. Come back tomorrow.",
+    "global": "The demo has reached its playlist limit for today. Come back tomorrow.",
+}
+
+
+def limit_playlists(request: Request) -> None:
+    try:
+        playlist_limiter.hit(client_ip(request))
+    except LimitExceeded as e:
+        raise HTTPException(
+            429,
+            detail={"message": LIMIT_MESSAGES[e.scope], "scope": e.scope},
+            headers={"Retry-After": str(e.retry_after)},
+        ) from None
 
 
 @app.get("/health")
@@ -75,7 +117,12 @@ def get_searcher() -> Searcher:
     return run
 
 
-@app.post("/api/playlists", response_model=PlaylistResponse, response_model_by_alias=True)
+@app.post(
+    "/api/playlists",
+    response_model=PlaylistResponse,
+    response_model_by_alias=True,
+    dependencies=[Depends(limit_playlists)],
+)
 def create_playlist(req: PlaylistRequest, search: Annotated[Searcher, Depends(get_searcher)]) -> PlaylistResponse:
     return PlaylistResponse(tracks=[_track(r) for r in search(req.prompt, req.limit)])
 
@@ -97,7 +144,10 @@ def spotify_callback(request: Request, code: str | None = None, state: str | Non
         return RedirectResponse(f"{back}?spotify=denied")
     try:
         token = spotify.exchange_code(code)
-    except (spotify.SpotifyError, httpx.HTTPError):
+        spotify.check_access(token["access_token"])
+    except spotify.NotAllowed:
+        return RedirectResponse(f"{back}?spotify=not_allowed")
+    except (spotify.SpotifyError, PermissionError, httpx.HTTPError):
         return RedirectResponse(f"{back}?spotify=error")
     request.session["spotify_token"] = token["access_token"]
     request.session["spotify_expires_at"] = time.time() + token.get("expires_in", 3600) - 30
@@ -115,6 +165,8 @@ def save_spotify_playlist(req: SavePlaylistRequest, request: Request) -> SavePla
     except PermissionError:
         request.session.pop("spotify_token", None)
         raise HTTPException(401, detail={"message": "Spotify session expired.", "login_url": "/api/spotify/login"}) from None
+    except spotify.NotAllowed:
+        raise HTTPException(403, detail={"message": spotify.NOT_ALLOWED_MESSAGE, "reason": "not_allowed"}) from None
     except (spotify.SpotifyError, httpx.HTTPError) as e:
         raise HTTPException(502, str(e)) from e
     return SavePlaylistResponse(url=url)

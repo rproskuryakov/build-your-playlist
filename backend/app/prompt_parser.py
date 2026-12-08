@@ -6,7 +6,9 @@ no API key or the call fails, and the caller falls back to full-text search.
 """
 
 import logging
+import threading
 import time
+from collections import OrderedDict
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -107,12 +109,47 @@ def criteria_from_response(data: dict) -> PromptCriteria:
     )
 
 
+CACHE_SIZE = 1000
+_cache: OrderedDict[str, PromptCriteria] = OrderedDict()
+_cache_lock = threading.Lock()
+
+
+def cache_key(prompt: str) -> str:
+    """Prompts that differ only in case and spacing parse the same."""
+    return " ".join(prompt.lower().split())
+
+
+def clear_cache() -> None:
+    with _cache_lock:
+        _cache.clear()
+
+
 def parse_prompt(prompt: str, client: httpx.Client | None = None) -> PromptCriteria | None:
+    """Parse `prompt`, reusing an earlier answer for the same prompt.
+
+    The example prompts on the page are the most common requests, so repeats skip Gemini.
+    Failures are not cached: the next request tries Gemini again.
+    """
     if not settings.gemini_api_key:
         return None
+    key = cache_key(prompt)
+    with _cache_lock:
+        if key in _cache:
+            _cache.move_to_end(key)
+            return _cache[key].model_copy(deep=True)
+    criteria = _parse_uncached(prompt, client)
+    if criteria is not None:
+        with _cache_lock:
+            _cache[key] = criteria.model_copy(deep=True)
+            while len(_cache) > CACHE_SIZE:
+                _cache.popitem(last=False)
+    return criteria
+
+
+def _parse_uncached(prompt: str, client: httpx.Client | None) -> PromptCriteria | None:
     if client is None:
         with httpx.Client() as own_client:
-            return parse_prompt(prompt, own_client)
+            return _parse_uncached(prompt, own_client)
     try:
         response = _post(client, prompt)
         if response.status_code in RETRY_STATUSES:  # overloaded or rate limited: often brief

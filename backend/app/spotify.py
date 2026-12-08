@@ -23,6 +23,33 @@ class SpotifyError(Exception):
     pass
 
 
+class NotAllowed(SpotifyError):
+    """Spotify refuses this user: the app is in Development Mode and they are not on its
+    allowlist (Spotify dashboard, User Management). Their login succeeds, then every API
+    call answers 403."""
+
+
+NOT_ALLOWED_MESSAGE = (
+    "Saving to Spotify is open to invited accounts while this demo is in testing. "
+    "Use the Spotify links on each track instead."
+)
+
+
+def _check(r: httpx.Response, what: str) -> None:
+    if r.status_code == 401:
+        raise PermissionError("Spotify session expired")
+    if r.status_code == 403:
+        raise NotAllowed(f"Spotify refused {what} (403)")
+    if r.status_code >= 400:
+        raise SpotifyError(f"Spotify returned {r.status_code} for {what}")
+
+
+def check_access(token: str, client: httpx.Client | None = None) -> None:
+    """Raise NotAllowed if Spotify will refuse this user's API calls. Called right after login."""
+    with client or httpx.Client(timeout=10) as c:
+        _check(c.get(API + "/me", headers={"Authorization": f"Bearer {token}"}), "GET /me")
+
+
 def new_state() -> str:
     return secrets.token_urlsafe(24)
 
@@ -63,10 +90,7 @@ def create_playlist(
 
         def call(method: str, path: str, **kw) -> dict:
             r = c.request(method, API + path, **kw)
-            if r.status_code == 401:
-                raise PermissionError("Spotify session expired")
-            if r.status_code >= 400:
-                raise SpotifyError(f"Spotify returned {r.status_code} for {method} {path}")
+            _check(r, f"{method} {path}")
             return r.json() if r.content else {}
 
         user_id = call("GET", "/me")["id"]
