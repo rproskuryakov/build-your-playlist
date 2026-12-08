@@ -12,7 +12,7 @@
 Artists whose description came from another model or DESCRIPTION_VERSION are described
 again, so bump the version after changing INSTRUCTIONS or FIELDS. Artists with listener
 tags carry TAGGED_SUFFIX in their version, so they are described again when they gain tags. The run resumes where
-it stopped. About 8.4k artists take roughly half an hour, mostly waiting on Gemini.
+it stopped. Describing 9.8k artists took about 12 minutes, mostly waiting on Gemini.
 """
 
 import json

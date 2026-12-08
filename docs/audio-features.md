@@ -39,9 +39,9 @@ for machine learning. Not decided yet.
 `etl/etl_msd` (migration 0009) loads tempo, key, mode, loudness, time signature and year,
 plus Last.fm tags, for catalog tracks that match MSD by artist and title:
 
-- 131,059 of 1,169,096 tracks (11.2%) match; MSD stops in 2011. 130,702 of them have a tempo.
-- 101,851 tracks have Last.fm tags, which roll up to 2,683 of 8,378 artists (`artist_tags`).
-- 99,418 similar-artist links (Last.fm) between 2,562 artists.
+- 173,210 of 2,124,527 tracks (8.2%) match; MSD stops in 2011. 172,727 of them have a tempo.
+- 129,258 tracks have Last.fm tags, which roll up to 3,907 of 18,189 artists (`artist_tags`).
+- 168,749 similar-artist links (Last.fm) from 3,700 artists.
 - Non-commercial use only (Last.fm tags are CC BY-NC-SA).
 
 Last.fm tags could be spread from matched artists to the rest (through genres, "fans also
