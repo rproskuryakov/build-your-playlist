@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     gemini_embedding_texts_per_minute: int = 2900  # a little under the quota
     embedding_dim: int = 384  # keep in step with vector(384) in db/migrations/0006_artists.sql
 
+    # On: the best artists' tracks are reordered by how close their preview's TTMR++
+    # embedding (track_ttmr) is to the prompt's (app/track_rerank.py). Needs the `rerank`
+    # dependency group and the text tower exported to ttmr_text_dir.
+    track_rerank: bool = False
+    ttmr_text_dir: str = str(ROOT / "backend" / "models" / "ttmr_text")
+
     spotify_client_id: str = ""
     spotify_client_secret: str = ""
     spotify_redirect_uri: str = "http://127.0.0.1:8000/api/spotify/callback"

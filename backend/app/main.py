@@ -1,10 +1,12 @@
 import hmac
 import time
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
@@ -26,8 +28,17 @@ from .schemas import (
     Track,
 )
 from .search import playlist_tracks
+from .track_rerank import get_text_encoder
 
-app = FastAPI(title="Build your playlist")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if settings.track_rerank and not settings.use_fixtures:
+        await run_in_threadpool(get_text_encoder)  # a few seconds: load it before the first search
+    yield
+
+
+app = FastAPI(title="Build your playlist", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -111,8 +122,9 @@ def get_searcher() -> Searcher:
     def run(prompt: str, limit: int) -> list[dict]:
         criteria = parse_prompt(prompt)  # before taking a connection: it waits on Gemini
         embedder = get_embedder() if settings.semantic_search else None
+        text_encoder = get_text_encoder() if settings.track_rerank else None
         with get_pool().connection() as conn:
-            return playlist_tracks(conn, prompt, criteria, limit, embedder)
+            return playlist_tracks(conn, prompt, criteria, limit, embedder, text_encoder)
 
     return run
 

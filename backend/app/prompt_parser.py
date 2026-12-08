@@ -36,6 +36,10 @@ tracks tagged with Every Noise at Once genre names (lowercase, e.g. "french hip 
 - tempo_min, tempo_max: a tempo range in BPM, only when the request states or clearly
   implies a tempo (e.g. "running" 150-180, "slow dance" 60-90, "around 120 bpm" 115-125).
   Use null for both otherwise; most requests imply none.
+- sound: one short description of how the requested music sounds, the way a caption
+  describes a song: genre or style, mood, tempo and energy, instruments, vocals,
+  production and era. Keep every musical detail the request gives and add the typical
+  ones it implies. Name no artists or songs. At most 30 words.
 """
 
 
@@ -48,6 +52,7 @@ class PromptCriteria(BaseModel):
     moods: list[str] = Field(default_factory=list)
     tempo_min: float | None = None
     tempo_max: float | None = None
+    sound: str = ""  # a caption of the music, for the track reranker (app/track_rerank.py)
 
     @property
     def tempo(self) -> tuple[float, float] | None:
@@ -65,9 +70,10 @@ RESPONSE_SCHEMA = {
         "moods": {"type": "ARRAY", "items": {"type": "STRING"}},
         "tempo_min": {"type": "NUMBER", "nullable": True},
         "tempo_max": {"type": "NUMBER", "nullable": True},
+        "sound": {"type": "STRING"},
     },
-    "required": ["genres", "artists", "moods"],
-    "propertyOrdering": ["genres", "artists", "moods", "tempo_min", "tempo_max"],
+    "required": ["genres", "artists", "moods", "sound"],
+    "propertyOrdering": ["genres", "artists", "moods", "tempo_min", "tempo_max", "sound"],
 }
 
 
@@ -106,6 +112,7 @@ def criteria_from_response(data: dict) -> PromptCriteria:
         moods=_dedupe(s.lower() for s in criteria.moods),
         tempo_min=low,
         tempo_max=high,
+        sound=" ".join(criteria.sound.split()),
     )
 
 

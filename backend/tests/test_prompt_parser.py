@@ -105,3 +105,13 @@ def test_parse_prompt_caches_answers_but_not_failures():
     first.genres.append("changed by a caller")
     assert parse_prompt("  BOOM bap ", c).genres == ["boom bap"]
     assert len(calls) == 2
+
+
+def test_parse_prompt_keeps_the_sound_caption_on_one_line():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=gemini_reply(
+            {"genres": [], "artists": [], "moods": [], "sound": " Soft piano,\n  rain on the window "}
+        ))
+
+    assert parse_prompt("rainy day", client(handler)).sound == "Soft piano, rain on the window"
+    assert "sound" in prompt_parser.RESPONSE_SCHEMA["required"]

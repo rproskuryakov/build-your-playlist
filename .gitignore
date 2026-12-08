@@ -228,3 +228,6 @@ __marimo__/
 
 # The frontend has a source folder named lib/
 !frontend/src/lib/
+
+# TTMR++ text tower exported by app.track_rerank (about 500 MB)
+backend/models/

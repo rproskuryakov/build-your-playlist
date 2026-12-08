@@ -5,7 +5,9 @@
   Last.fm listeners link to them (artist_links, MSD), and how
   often their tracks fall in the prompt's tempo range (track_features, MSD) and, with
   semantic search on, also by how close their description's embedding is to the
-  prompt's (app/index_artists.py); the two rankings are fused (RRF).
+  prompt's (app/index_artists.py); the two rankings are fused (RRF). With a TTMR++ query
+  (app/track_rerank.py), the best artists' tracks are then reordered by how close their
+  preview's audio embedding is to the prompt, fused with their artist's rank.
 - `search_tracks`: Postgres full-text search on the raw prompt. It fills the playlist when
   the prompt cannot be parsed, or the artists above give too few tracks.
 """
@@ -20,6 +22,7 @@ from psycopg import Connection
 from .embeddings import Embedder
 from .matching import ArtistMatch, match_artists, match_genres
 from .prompt_parser import PromptCriteria
+from .track_rerank import TextEncoder, rerank_query
 
 PER_ARTIST = 2  # most tracks one artist contributes to a playlist
 NAMED_ARTIST_BONUS = 2.0  # on top of genre fit, for tracks by an artist the prompt named
@@ -90,7 +93,48 @@ ORDER BY r.score DESC, random()
 LIMIT %(limit)s
 """
 
-CRITERIA_SQL = f"""
+# Second stage, when the prompt has a TTMR++ embedding: up to RERANK_PER_ARTIST tracks of
+# each ranked artist, those with a track_ttmr vector first, scored by reciprocal rank
+# fusion of the artist's rank and the track's closeness to the prompt among all of them,
+# then the best PER_ARTIST of each artist. Tracks without a vector rank by artist alone.
+RERANK_TRACKS_SQL = """,
+artist_rank AS (
+    SELECT spotify_id, row_number() OVER (ORDER BY score DESC) AS rank FROM ranked
+),
+candidates AS (
+    SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url, t.artist_spotify_id,
+           ar.rank AS artist_rank, t.distance
+    FROM artist_rank ar
+    CROSS JOIN LATERAL (
+        SELECT t.*, e.embedding <=> %(audio_query)s AS distance
+        FROM tracks t
+        LEFT JOIN track_ttmr e USING (spotify_id)
+        LEFT JOIN track_features f USING (spotify_id)
+        WHERE t.artist_spotify_id = ar.spotify_id
+        ORDER BY e.embedding IS NULL,
+                 coalesce(f.tempo BETWEEN %(tempo_min)s::float8 AND %(tempo_max)s::float8, false) DESC,
+                 t.preview_url IS NULL, random()
+        LIMIT %(rerank_per_artist)s
+    ) t
+),
+scored AS (
+    SELECT c.*,
+           1.0 / (%(k)s + c.artist_rank)
+           + CASE WHEN c.distance IS NULL THEN 0
+                  ELSE 1.0 / (%(k)s + row_number() OVER (ORDER BY c.distance)) END AS score
+    FROM candidates c
+)
+SELECT spotify_id, title, artist, genres, preview_url, score
+FROM (
+    SELECT s.*, row_number() OVER (PARTITION BY s.artist_spotify_id ORDER BY s.score DESC) AS n
+    FROM scored s
+) s
+WHERE n <= %(per_artist)s
+ORDER BY score DESC
+LIMIT %(limit)s
+"""
+
+CRITERIA_RANKED_SQL = f"""
 WITH {WANTED_SQL},
 ranked AS (
     SELECT a.spotify_id, {CRITERIA_SCORE_SQL} AS score
@@ -98,12 +142,13 @@ ranked AS (
     WHERE {CRITERIA_FILTER_SQL}
     ORDER BY score DESC, random()
     LIMIT %(limit)s
-)
-{SAMPLE_TRACKS_SQL}"""
+)"""
+CRITERIA_SQL = CRITERIA_RANKED_SQL + SAMPLE_TRACKS_SQL
+CRITERIA_RERANK_SQL = CRITERIA_RANKED_SQL + RERANK_TRACKS_SQL
 
 # Many artists share a genre score, so closeness to the prompt breaks those ties, and the
 # artists closest to the prompt join through the fusion even when no genre matched.
-SEMANTIC_SQL = f"""
+SEMANTIC_RANKED_SQL = f"""
 WITH {WANTED_SQL},
 criteria AS (
     SELECT a.spotify_id,
@@ -129,13 +174,15 @@ ranked AS (
     FULL OUTER JOIN semantic USING (spotify_id)
     ORDER BY score DESC
     LIMIT %(limit)s
-)
-{SAMPLE_TRACKS_SQL}"""
+)"""
+SEMANTIC_SQL = SEMANTIC_RANKED_SQL + SAMPLE_TRACKS_SQL
+SEMANTIC_RERANK_SQL = SEMANTIC_RANKED_SQL + RERANK_TRACKS_SQL
 
 log = logging.getLogger(__name__)
 
 RRF_K = 60  # reciprocal-rank-fusion constant; 60 is the usual default
 CANDIDATES = 50  # how many artists each of the two rankings contributes
+RERANK_PER_ARTIST = 8  # tracks of each ranked artist the second stage chooses among
 
 LEXICAL_SQL = """
 SELECT t.spotify_id, t.title, t.artist, t.genres, t.preview_url, ts_rank_cd(t.search_tsv, q.query) AS score
@@ -171,10 +218,12 @@ def search_by_artists(
     limit: int = 30,
     embedding: list[float] | None = None,
     tempo: tuple[float, float] | None = None,
+    audio_query: list[float] | None = None,
 ) -> list[dict]:
     """Tracks by the artists that best fit the matched genres and artists, the tempo range
     (low, high BPM) when given, and, when a prompt embedding is given, the prompt's sound;
-    at most PER_ARTIST tracks per artist."""
+    at most PER_ARTIST tracks per artist. With `audio_query`, the prompt's TTMR++
+    embedding, the tracks are chosen and ordered by how close their audio is to it."""
     weights = genre_weights(genres, artists)
     if not weights and not artists and embedding is None:
         return []
@@ -191,11 +240,15 @@ def search_by_artists(
         "similar_limit": SIMILAR_LIMIT,
         "per_artist": PER_ARTIST,
         "limit": limit,
+        "k": RRF_K,
     }
+    rerank = audio_query is not None
+    if rerank:
+        params |= {"audio_query": np.asarray(audio_query, dtype=np.float32), "rerank_per_artist": RERANK_PER_ARTIST}
     if embedding is None:
-        return conn.execute(CRITERIA_SQL, params).fetchall()
-    params |= {"embedding": np.asarray(embedding, dtype=np.float32), "candidates": CANDIDATES, "k": RRF_K}
-    return conn.execute(SEMANTIC_SQL, params).fetchall()
+        return conn.execute(CRITERIA_RERANK_SQL if rerank else CRITERIA_SQL, params).fetchall()
+    params |= {"embedding": np.asarray(embedding, dtype=np.float32), "candidates": CANDIDATES}
+    return conn.execute(SEMANTIC_RERANK_SQL if rerank else SEMANTIC_SQL, params).fetchall()
 
 
 def prompt_embedding(embedder: Embedder, prompt: str, criteria: PromptCriteria | None) -> list[float] | None:
@@ -221,11 +274,13 @@ def playlist_tracks(
     criteria: PromptCriteria | None,
     limit: int = 30,
     embedder: Embedder | None = None,
+    text_encoder: TextEncoder | None = None,
 ) -> list[dict]:
     """The playlist for a prompt: tracks of the best-fitting artists, topped up by full-text search.
 
     `criteria` is the parsed prompt, or None when parsing failed. `embedder` turns on
-    semantic search. Full-text search fills the playlist when neither finds enough tracks.
+    semantic search, and `text_encoder` (TTMR++) the reranking of the artists' tracks.
+    Full-text search fills the playlist when neither finds enough tracks.
     """
     genres: list[str] = []
     artists: list[ArtistMatch] = []
@@ -233,7 +288,8 @@ def playlist_tracks(
         genres, artists = match_genres(conn, criteria.genres), match_artists(conn, criteria.artists)
     embedding = prompt_embedding(embedder, prompt, criteria) if embedder is not None else None
     tempo = criteria.tempo if criteria is not None else None
-    rows = search_by_artists(conn, genres, artists, limit, embedding, tempo=tempo)
+    audio_query = rerank_query(text_encoder, prompt, criteria) if text_encoder is not None else None
+    rows = search_by_artists(conn, genres, artists, limit, embedding, tempo=tempo, audio_query=audio_query)
     if len(rows) < limit:
         seen = {r["spotify_id"] for r in rows}
         extra = [r for r in search_tracks(conn, prompt, limit) if r["spotify_id"] not in seen]

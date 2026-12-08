@@ -4,8 +4,11 @@ from app.matching import ArtistMatch
 from app.prompt_parser import PromptCriteria
 from app.search import (
     ARTIST_GENRE_WEIGHT,
+    CRITERIA_RERANK_SQL,
     CRITERIA_SQL,
     PER_ARTIST,
+    RERANK_PER_ARTIST,
+    SEMANTIC_RERANK_SQL,
     SEMANTIC_SQL,
     TEMPO_WEIGHT,
     genre_weights,
@@ -127,11 +130,13 @@ def patch_search(monkeypatch, criteria_rows, text_rows):
     monkeypatch.setattr(search, "match_genres", lambda conn, names: names)
     monkeypatch.setattr(search, "match_artists", lambda conn, names: [])
 
-    def by_artists(conn, genres, artists, limit, embedding=None, tempo=None):
+    def by_artists(conn, genres, artists, limit, embedding=None, tempo=None, audio_query=None):
         calls["criteria"] = genres
         calls["embedding"] = embedding
         if tempo:
             calls["tempo"] = tempo
+        if audio_query is not None:
+            calls["audio_query"] = audio_query
         return [track(t) for t in criteria_rows] if genres or embedding else []
 
     def by_text(conn, prompt, limit):
@@ -171,3 +176,54 @@ def test_playlist_passes_the_parsed_tempo_range(monkeypatch):
     calls = patch_search(monkeypatch, ["a"], [])
     playlist_tracks(None, "prompt", PromptCriteria(genres=["techno"], tempo_min=125, tempo_max=135), limit=1)
     assert calls["tempo"] == (125, 135)
+
+
+def test_search_by_artists_with_an_audio_query_reranks_the_tracks():
+    for embedding, expected in ((None, CRITERIA_RERANK_SQL), ([0.1], SEMANTIC_RERANK_SQL)):
+        conn = FakeConn([])
+        search_by_artists(conn, ["techno"], [], limit=5, embedding=embedding, audio_query=[0.5, 0.5])
+        sql, params = conn.calls[0]
+        assert sql == expected and params["audio_query"].tolist() == pytest.approx([0.5, 0.5])
+        assert params["rerank_per_artist"] == RERANK_PER_ARTIST and params["k"] == 60
+
+
+def test_rerank_sql_fuses_artist_rank_with_audio_closeness_and_caps_tracks_per_artist():
+    for sql in (CRITERIA_RERANK_SQL, SEMANTIC_RERANK_SQL):
+        assert "LEFT JOIN track_ttmr e USING (spotify_id)" in sql
+        assert "ORDER BY e.embedding IS NULL" in sql and "LIMIT %(rerank_per_artist)s" in sql
+        assert "1.0 / (%(k)s + c.artist_rank)" in sql
+        assert "CASE WHEN c.distance IS NULL THEN 0" in sql
+        assert "PARTITION BY s.artist_spotify_id" in sql and "WHERE n <= %(per_artist)s" in sql
+    assert CRITERIA_RERANK_SQL.startswith(CRITERIA_SQL.split("SELECT t.spotify_id")[0].rstrip())
+
+
+class Encoder:
+    def __init__(self, fail=False):
+        self.fail, self.texts = fail, []
+
+    def embed(self, text):
+        if self.fail:
+            raise RuntimeError("no model")
+        self.texts.append(text)
+        return [0.5]
+
+
+def test_playlist_reranks_by_the_parsed_sound_caption(monkeypatch):
+    calls = patch_search(monkeypatch, ["a"], [])
+    encoder = Encoder()
+    playlist_tracks(None, "rainy day", PromptCriteria(genres=["ambient"], sound="soft piano"), 1, text_encoder=encoder)
+    assert calls["audio_query"] == [0.5] and encoder.texts == ["soft piano"]
+
+
+def test_playlist_reranks_by_the_prompt_and_moods_without_a_caption(monkeypatch):
+    patch_search(monkeypatch, ["a"], [])
+    encoder = Encoder()
+    playlist_tracks(None, "rainy day", PromptCriteria(genres=["ambient"], moods=["calm"]), 1, text_encoder=encoder)
+    playlist_tracks(None, "rainy day", None, 1, text_encoder=encoder)
+    assert encoder.texts == ["rainy day (mood: calm)", "rainy day"]
+
+
+def test_playlist_skips_reranking_when_the_encoder_fails(monkeypatch):
+    calls = patch_search(monkeypatch, ["a"], [])
+    rows = playlist_tracks(None, "rainy day", PromptCriteria(genres=["ambient"]), 1, text_encoder=Encoder(fail=True))
+    assert [r["spotify_id"] for r in rows] == ["a"] and "audio_query" not in calls

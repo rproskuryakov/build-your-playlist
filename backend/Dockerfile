@@ -7,7 +7,10 @@ WORKDIR /app
 
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+# --build-arg UV_GROUPS="--group rerank" adds torch for track reranking (TRACK_RERANK);
+# mount the exported text tower and point TTMR_TEXT_DIR at it.
+ARG UV_GROUPS=""
+RUN uv sync --frozen --no-dev --no-install-project $UV_GROUPS
 
 # ---- runtime ----
 FROM python:3.12-slim

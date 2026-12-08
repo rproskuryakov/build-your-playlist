@@ -21,5 +21,20 @@ dev = [
     "ruff>=0.17.6",
 ]
 
+# Track reranking with TTMR++ (app/track_rerank.py): `uv sync --group rerank`.
+rerank = [
+    "torch>=2.6",
+    "transformers>=4.50",
+]
+
+# CPU-only torch on Linux (the Docker image); PyPI's Linux wheel pulls in CUDA.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
