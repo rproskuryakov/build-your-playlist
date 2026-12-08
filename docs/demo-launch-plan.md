@@ -94,7 +94,17 @@ Built and tested end to end through `wrangler dev`:
 ### 5. Spotify and Apple Music
 
 - [ ] In the Spotify dashboard, register `https://<domain>/api/spotify/callback`.
-- [ ] Decide what to do about Development Mode, and choose one:
+- [x] Development Mode: built `SPOTIFY_SAVE_MODE=shared`, which saves into one dedicated
+      demo account, plus Export ("Copy Spotify links", "Download CSV") as a fallback.
+- [ ] Create the dedicated Spotify account. Development Mode requires the app owner to have
+      Premium, so keep the app on your own Premium account and add the free demo account
+      to the allowlist (User Management). If Spotify refuses it, the login script stops at
+      `GET /me`; the demo account then needs Premium too. Run
+      `uv run python -m scripts.spotify_shared_login` with the backend stopped. Set
+      `SPOTIFY_SAVE_MODE=shared` and `SPOTIFY_SHARED_REFRESH_TOKEN` on the backend.
+- [ ] Schedule `python -m app.spotify_cleanup` daily (the host's cron, or a scheduled job
+      running the same image). Run it once with `--dry-run` first.
+- Earlier options, kept for reference:
   - (a) Allowlist the demo's audience by email (fine for a known group of reviewers).
   - (b) Apply for extended quota (this takes time and may be refused for a demo).
   - (c) Leave it as it is: users who aren't on the allowlist go through the login, then see
@@ -110,8 +120,11 @@ Built and tested end to end through `wrangler dev`:
       each return about 30 tracks in under about 5 s.
 - [ ] Previews play. `preview_url` points to old Spotify CDN URLs from the everynoise
       captures, and they could stop working at any time (see `audio-features.md`).
-- [ ] Save to Spotify with an allowlisted account: the login round trip restores the
-      playlist and saves it, and the session cookie is `Secure`.
+- [ ] Save to Spotify: a public "Build your playlist #…" playlist appears in the demo
+      account, and a different Spotify account can save it with "+". Saving the same
+      playlist again returns the same link.
+- [ ] "Copy Spotify links", pasted into a playlist in the Spotify desktop app, adds the
+      tracks. "Download CSV" downloads a file.
 - [ ] Hit the rate limit on purpose and check the friendly message.
 - [ ] Call the backend URL directly, without the Worker header: it should be rejected.
 - [ ] Mobile layout.

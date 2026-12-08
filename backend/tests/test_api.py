@@ -6,6 +6,7 @@ from app import fixtures, spotify
 from app.main import app, get_searcher
 from app.search import build_tsquery
 
+TRACK_ID = "35KiiILklye1JRRctaLUb4"
 ROW = {"spotify_id": "abc", "title": "Night Drive", "artist": "Kavinsky", "genres": ["synthwave"], "preview_url": None}
 
 
@@ -31,7 +32,7 @@ def test_playlist_returns_camelcase_tracks(client):
 
 
 def test_saving_requires_spotify_login(client):
-    r = client.post("/api/spotify/playlists", json={"name": "x", "track_ids": ["abc"]})
+    r = client.post("/api/spotify/playlists", json={"name": "x", "track_ids": [TRACK_ID]})
     assert r.status_code == 401 and r.json()["detail"]["login_url"] == "/api/spotify/login"
 
 
@@ -173,7 +174,7 @@ def test_saving_as_a_user_spotify_refuses_answers_403(client, monkeypatch):
 
     _log_in(monkeypatch, client)
     monkeypatch.setattr("app.main.spotify.create_playlist", refuse)
-    r = client.post("/api/spotify/playlists", json={"name": "x", "track_ids": ["abc"]})
+    r = client.post("/api/spotify/playlists", json={"name": "x", "track_ids": [TRACK_ID]})
     assert r.status_code == 403 and r.json()["detail"]["reason"] == "not_allowed"
 
 
@@ -181,3 +182,82 @@ def test_create_playlist_raises_not_allowed_on_403():
     c = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(403, json={})))
     with pytest.raises(spotify.NotAllowed):
         spotify.create_playlist("tok", "n", "d", ["t1"], client=c)
+
+
+# ---- Shared demo account ----
+
+
+@pytest.fixture
+def shared(monkeypatch):
+    """Shared save mode with Spotify faked: returns the list of requests Spotify got."""
+    from app import main
+
+    monkeypatch.setattr("app.main.settings.spotify_save_mode", "shared")
+    monkeypatch.setattr("app.main.settings.spotify_shared_refresh_token", "refresh")
+    monkeypatch.setattr(main, "_shared_account", None)
+    main.shared_playlists.clear()
+    main.shared_saves.reset()
+    seen: list[httpx.Request] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        if req.url.path == "/api/token":
+            return httpx.Response(200, json={"access_token": "acc", "expires_in": 3600})
+        if req.url.path == "/v1/me":
+            return httpx.Response(200, json={"id": "demo"})
+        if req.url.path == "/v1/users/demo/playlists":
+            return httpx.Response(201, json={"id": "p1", "external_urls": {"spotify": "https://open.spotify.com/playlist/p1"}})
+        return httpx.Response(201, json={"snapshot_id": "s"})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+    monkeypatch.setattr("app.spotify.httpx.Client", lambda *a, **kw: real_client(transport=transport, **kw))
+    return seen
+
+
+def test_shared_mode_makes_a_public_neutral_playlist_without_login(client, shared):
+    r = client.post("/api/spotify/playlists", json={"name": "my secret prompt", "track_ids": [TRACK_ID]})
+    assert r.status_code == 200 and r.json() == {"url": "https://open.spotify.com/playlist/p1", "shared": True}
+    import json
+
+    body = json.loads(next(q for q in shared if q.url.path == "/v1/users/demo/playlists").content)
+    assert body["public"] is True
+    assert body["name"].startswith("Build your playlist #") and "secret" not in body["name"] + body["description"]
+    assert spotify.SHARED_MARKER in body["description"]
+
+
+def test_shared_mode_reuses_a_saved_track_list_and_caps_new_ones(client, shared, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.shared_saves, "per_ip", 2)
+    other = ["0" * 22, "1" * 22, "2" * 22]
+    for _ in range(3):  # the same list again costs nothing
+        assert client.post("/api/spotify/playlists", json={"name": "x", "track_ids": [TRACK_ID]}).status_code == 200
+    assert client.post("/api/spotify/playlists", json={"name": "x", "track_ids": [other[0]]}).status_code == 200
+    r = client.post("/api/spotify/playlists", json={"name": "x", "track_ids": [other[1]]})
+    assert r.status_code == 429 and r.json()["detail"]["scope"] == "ip"
+    assert sum(q.url.path == "/v1/users/demo/playlists" for q in shared) == 2
+    assert sum(q.url.path == "/api/token" for q in shared) == 1  # the access token is reused
+
+
+def test_shared_mode_without_a_refresh_token_answers_503(client, shared, monkeypatch):
+    monkeypatch.setattr("app.main.settings.spotify_shared_refresh_token", "")
+    assert client.post("/api/spotify/playlists", json={"name": "x", "track_ids": [TRACK_ID]}).status_code == 503
+
+
+def test_save_rejects_ids_that_are_not_spotify_ids(client):
+    assert client.post("/api/spotify/playlists", json={"name": "x", "track_ids": ["abc"]}).status_code == 422
+
+
+def test_shared_account_keeps_a_rotated_refresh_token():
+    sent = []
+
+    def handler(req):
+        sent.append(req.content.decode())
+        return httpx.Response(200, json={"access_token": "a", "expires_in": 0, "refresh_token": "new"})
+
+    account = spotify.SharedAccount("old")
+    account.token(httpx.Client(transport=httpx.MockTransport(handler)))
+    # Expired at once (expires_in 0), so it refreshes again, now with the new token.
+    account.token(httpx.Client(transport=httpx.MockTransport(handler)))
+    assert "refresh_token=old" in sent[0] and "refresh_token=new" in sent[1]

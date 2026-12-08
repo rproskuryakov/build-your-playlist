@@ -1,4 +1,5 @@
 import hmac
+import logging
 import time
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -37,6 +38,8 @@ async def lifespan(_app: FastAPI):
         await run_in_threadpool(get_text_encoder)  # a few seconds: load it before the first search
     yield
 
+
+log = logging.getLogger(__name__)
 
 app = FastAPI(title="Build your playlist", lifespan=lifespan)
 
@@ -93,6 +96,55 @@ def limit_playlists(request: Request) -> None:
             detail={"message": LIMIT_MESSAGES[e.scope], "scope": e.scope},
             headers={"Retry-After": str(e.retry_after)},
         ) from None
+
+
+shared_saves = DailyLimiter(settings.spotify_shared_saves_per_ip_per_day, settings.spotify_shared_saves_per_day)
+shared_playlists = spotify.RecentPlaylists()
+_shared_account: spotify.SharedAccount | None = None
+
+
+def shared_account() -> spotify.SharedAccount:
+    global _shared_account
+    if not settings.spotify_shared_refresh_token:
+        raise HTTPException(503, "Saving to Spotify is not configured: set SPOTIFY_SHARED_REFRESH_TOKEN.")
+    if _shared_account is None:
+        _shared_account = spotify.SharedAccount(settings.spotify_shared_refresh_token)
+    return _shared_account
+
+
+SAVE_LIMIT_MESSAGES = {
+    "ip": "You've saved a lot of playlists today. Use Export, or come back tomorrow.",
+    "global": "The demo has saved as many Spotify playlists as it can today. Use Export instead.",
+}
+
+
+def save_to_shared_account(req: SavePlaylistRequest, request: Request) -> SavePlaylistResponse:
+    if url := shared_playlists.get(req.track_ids):
+        return SavePlaylistResponse(url=url, shared=True)
+    account = shared_account()
+    try:
+        shared_saves.hit(client_ip(request))
+    except LimitExceeded as e:
+        raise HTTPException(
+            429,
+            detail={"message": SAVE_LIMIT_MESSAGES[e.scope], "scope": e.scope},
+            headers={"Retry-After": str(e.retry_after)},
+        ) from None
+    name = spotify.shared_playlist_name(req.track_ids)
+    description = spotify.shared_playlist_description()
+    for attempt in range(2):
+        try:
+            url = spotify.create_playlist(account.token(), name, description, req.track_ids, public=True)
+            break
+        except PermissionError:  # the access token was revoked early: get a new one once
+            account.expire()
+            if attempt:
+                raise HTTPException(503, "Saving to Spotify is unavailable right now. Use Export.") from None
+        except (spotify.SpotifyError, httpx.HTTPError) as e:
+            log.warning("Shared Spotify save failed: %s", e)
+            raise HTTPException(503, "Saving to Spotify is unavailable right now. Use Export.") from e
+    shared_playlists.put(req.track_ids, url)
+    return SavePlaylistResponse(url=url, shared=True)
 
 
 @app.get("/health")
@@ -168,6 +220,8 @@ def spotify_callback(request: Request, code: str | None = None, state: str | Non
 
 @app.post("/api/spotify/playlists", response_model=SavePlaylistResponse)
 def save_spotify_playlist(req: SavePlaylistRequest, request: Request) -> SavePlaylistResponse:
+    if settings.spotify_save_mode == "shared":
+        return save_to_shared_account(req, request)
     token = request.session.get("spotify_token")
     if not token or request.session.get("spotify_expires_at", 0) < time.time():
         # The frontend sends the user to login_url, then they come back and retry.

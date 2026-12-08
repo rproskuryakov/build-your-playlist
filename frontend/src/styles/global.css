@@ -117,6 +117,7 @@ a.open:hover { background: var(--blue); color: #fff; }
 a.open:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .small { margin: 0.5rem 0 0; font-size: 0.9375rem; }
 .saved { color: var(--muted); }
+.save-item .link.small { display: block; }
 
 .tracks {
   list-style: none;

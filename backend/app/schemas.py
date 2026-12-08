@@ -1,4 +1,6 @@
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class PlaylistRequest(BaseModel):
@@ -22,14 +24,20 @@ class PlaylistResponse(BaseModel):
     tracks: list[Track]
 
 
+SpotifyId = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z]{22}$")]
+
+
 class SavePlaylistRequest(BaseModel):
+    # Used in "user" save mode only; the shared account names its playlists itself.
     name: str = Field(min_length=1, max_length=100)
     description: str = Field(default="", max_length=300)
-    track_ids: list[str] = Field(min_length=1, max_length=500)
+    track_ids: list[SpotifyId] = Field(min_length=1, max_length=100)
 
 
 class SavePlaylistResponse(BaseModel):
     url: str
+    # True when the playlist is in the demo's shared account: the visitor saves it with "+".
+    shared: bool = False
 
 
 class TrackRef(BaseModel):

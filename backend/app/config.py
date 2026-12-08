@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -41,6 +42,18 @@ class Settings(BaseSettings):
     spotify_client_id: str = ""
     spotify_client_secret: str = ""
     spotify_redirect_uri: str = "http://127.0.0.1:8000/api/spotify/callback"
+    # "user": each visitor logs in and the playlist is made in their account. Development Mode
+    # allows only 5 allowlisted users, so the public demo uses "shared": playlists are made,
+    # public, in one dedicated account, and visitors save them with Spotify's "+" button.
+    spotify_save_mode: Literal["user", "shared"] = "user"
+    # The shared account's refresh token, from `uv run python -m scripts.spotify_shared_login`.
+    spotify_shared_refresh_token: str = ""
+    # Playlists the shared account makes per visitor IP per UTC day, and in total (0 = no cap).
+    # Saving a track list again reuses its playlist and is not counted.
+    spotify_shared_saves_per_ip_per_day: int = 20
+    spotify_shared_saves_per_day: int = 300
+    # app.spotify_cleanup removes the shared account's playlists older than this.
+    spotify_shared_keep_days: int = 30
 
     # Apple Music: from an Apple Developer account (Media ID + private key for MusicKit).
     apple_team_id: str = ""
