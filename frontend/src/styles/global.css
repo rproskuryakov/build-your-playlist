@@ -321,3 +321,11 @@ html[data-skin='neon'] .btn:focus-visible, html[data-skin='neon'] textarea:focus
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* FAQ (also repeated as FAQPage JSON-LD) */
+.faq { margin-top: 64px; max-width: 760px; }
+.faq h2 { font-family: var(--font-display); text-transform: uppercase; font-size: 14px; letter-spacing: 0.14em; font-weight: 400; margin-bottom: 8px; }
+.faq details { border-bottom: 1.5px solid currentColor; padding: 10px 0; }
+.faq summary { cursor: pointer; font-weight: 700; }
+.faq summary:focus-visible { outline: 3px dashed var(--red); outline-offset: 3px; }
+.faq p { margin-top: 8px; max-width: 62ch; line-height: 1.5; }

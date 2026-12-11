@@ -2,8 +2,12 @@
 import PlaylistBuilder from '../components/PlaylistBuilder';
 import SkinSwitcher from '../components/SkinSwitcher';
 import '../styles/global.css';
+import { DESCRIPTION, FAQ, SITE_NAME, TITLE, faqJsonLd, webApplicationJsonLd } from '../data/seo';
 
 const ticker = ['rainy-day jazz', '90s workout', '3am neon drive', 'cozy december', 'hardcore but melodic', 'lo-fi for a mountain train'];
+const origin = Astro.site ? new URL('/', Astro.site).href : undefined;
+const image = origin && new URL('og-image.png', origin).href;
+const jsonLd = { '@context': 'https://schema.org', '@graph': [webApplicationJsonLd(origin, image), faqJsonLd()] };
 const tickerText = ticker.map((t) => `${t} ✺ `).join('');
 ---
 
@@ -11,7 +15,25 @@ const tickerText = ticker.map((t) => `${t} ✺ `).join('');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Build your playlist</title>
+    <title>{TITLE}</title>
+    <meta name="description" content={DESCRIPTION} />
+    <meta name="theme-color" content="#f3ecdd" />
+    {origin && <link rel="canonical" href={origin} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={TITLE} />
+    <meta property="og:description" content={DESCRIPTION} />
+    {origin && <meta property="og:url" content={origin} />}
+    {image && <meta property="og:image" content={image} />}
+    {image && <meta property="og:image:width" content="1200" />}
+    {image && <meta property="og:image:height" content="630" />}
+    {image && <meta property="og:image:alt" content="Build your playlist: describe the tape, we'll record it." />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={TITLE} />
+    <meta name="twitter:description" content={DESCRIPTION} />
+    {image && <meta name="twitter:image" content={image} />}
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <script is:inline>
       // Set the skin before first paint: ?skin= wins, then the saved choice.
       try {
@@ -40,6 +62,15 @@ const tickerText = ticker.map((t) => `${t} ✺ `).join('');
       <PlaylistBuilder client:load>
         <div class="ticker" aria-hidden="true"><div>{tickerText}{tickerText}</div></div>
       </PlaylistBuilder>
+      <section class="faq" aria-labelledby="faq-h">
+        <h2 id="faq-h">Questions</h2>
+        {FAQ.map(({ q, a }) => (
+          <details>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </section>
       <footer><span>Built from everynoise.com genre data</span><span>Astro + React · Cloudflare</span></footer>
     </div>
   </body>
