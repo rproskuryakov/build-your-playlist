@@ -9,6 +9,7 @@ import SaveButtons from './SaveButtons';
 import Toast from './Toast';
 
 const MAX = 160;
+const MIN_RECORD_MS = 3200;
 const PLACEHOLDER: Record<Skin, string> = {
   tape: 'rainy-day jazz for coding…',
   neon: '3am drive through a neon city…',
@@ -128,7 +129,10 @@ export default function PlaylistBuilder({ children }: { children?: ReactNode }) 
     setLoading(true);
     setError(null);
     try {
-      setTracks(await fetchPlaylist(text));
+      // Keep the tape rolling for a moment even when the answer is instant, so the recording shows.
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const [found] = await Promise.all([fetchPlaylist(text), new Promise((r) => setTimeout(r, reduced ? 300 : MIN_RECORD_MS))]);
+      setTracks(found);
       setBuiltFrom(text);
       setRound((r) => r + 1);
     } catch (err) {

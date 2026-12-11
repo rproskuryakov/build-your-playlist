@@ -21,7 +21,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
-html { scroll-behavior: smooth; background: var(--paper); }
+html { scroll-behavior: smooth; background: var(--paper); overflow-x: clip; }
 
 body {
   background: var(--paper);
@@ -31,7 +31,7 @@ body {
   line-height: 1.5;
   min-height: 100vh;
   position: relative;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 body::before {
   content: '';
@@ -166,7 +166,8 @@ h1 em { font-style: normal; background: var(--yellow); padding: 0 0.1em; display
 
 /* ticker */
 .ticker {
-  margin: 56px -20px 0; border-block: 3px solid var(--ink); background: var(--yellow); overflow: hidden; white-space: nowrap;
+  /* Full-bleed: wider than the viewport so the -1deg tilt never exposes the edges. */
+  width: 104vw; margin: 56px 0 0 calc(50% - 52vw); border-block: 3px solid var(--ink); background: var(--yellow); overflow: hidden; white-space: nowrap;
   font-family: var(--font-display); text-transform: uppercase; font-size: 18px; padding: 8px 0; transform: rotate(-1deg);
 }
 .ticker div { display: inline-block; animation: mq 28s linear infinite; }
