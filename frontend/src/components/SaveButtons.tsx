@@ -15,9 +15,10 @@ interface Props {
   tracks: Track[];
   /** Create the Spotify playlist right away, used after coming back from Spotify's login. */
   autoStartSpotify?: boolean;
+  onToast?: (message: string) => void;
 }
 
-export default function SaveButtons({ prompt, tracks, autoStartSpotify }: Props) {
+export default function SaveButtons({ prompt, tracks, autoStartSpotify, onToast }: Props) {
   const [state, setState] = useState<Record<Service, State>>({
     spotify: { status: 'idle' },
     apple: { status: 'idle' },
@@ -29,6 +30,7 @@ export default function SaveButtons({ prompt, tracks, autoStartSpotify }: Props)
     try {
       await navigator.clipboard.writeText(spotifyLinks(tracks));
       setCopied('done');
+      onToast?.('Spotify links copied');
     } catch {
       setCopied('failed');
     }
@@ -69,54 +71,64 @@ export default function SaveButtons({ prompt, tracks, autoStartSpotify }: Props)
     }
   }, [autoStartSpotify]);
 
+  const messages = (['spotify', 'apple'] as Service[]).map((s) => {
+    const st = state[s];
+    if (st.status === 'error')
+      return (
+        <p key={s} role="alert" className="error-msg small">
+          {st.message}
+        </p>
+      );
+    if (st.status === 'done')
+      return (
+        <p key={s} role="status" className="note">
+          {st.shared ? 'Open it and tap + to save it to your library.' : `Playlist created in ${LABEL[s]}.`}
+        </p>
+      );
+    return null;
+  });
+
   return (
-    <div className="save">
-      {(['spotify', 'apple'] as Service[]).map((s) => {
-        const st = state[s];
-        return (
-          <div key={s} className="save-item">
-            {st.status === 'done' ? (
-              <a className="open" href={st.url} target="_blank" rel="noopener noreferrer">
-                Open in {LABEL[s]}
-              </a>
-            ) : (
-              <button type="button" className="secondary" disabled={st.status === 'working'} onClick={() => save(s)}>
-                {st.status === 'working' ? 'Creating…' : `Save to ${LABEL[s]}`}
-              </button>
-            )}
-            {st.status === 'error' && (
-              <p role="alert" className="error small">
-                {st.message}
-              </p>
-            )}
-            {st.status === 'done' && (
-              <p role="status" className="saved small">
-                {st.shared
-                  ? 'Open it and tap + to save it to your library.'
-                  : `Playlist created in ${LABEL[s]}.`}
-              </p>
-            )}
-          </div>
-        );
-      })}
-      <div className="save-item">
-        <button type="button" className="secondary" onClick={copyLinks}>
-          Copy Spotify links
+    <>
+      <div className="actions">
+        {(['spotify', 'apple'] as Service[]).map((s) => {
+          const st = state[s];
+          const cls = s === 'spotify' ? 'btn green' : 'btn alt';
+          return st.status === 'done' ? (
+            <a key={s} className={cls} href={st.url} target="_blank" rel="noopener noreferrer">
+              Open in {LABEL[s]}
+            </a>
+          ) : (
+            <button key={s} type="button" className={cls} disabled={st.status === 'working'} onClick={() => save(s)}>
+              {st.status === 'working' ? 'Creating…' : s === 'spotify' ? 'Save to Spotify' : 'Apple Music'}
+            </button>
+          );
+        })}
+        <button type="button" className="btn alt" onClick={copyLinks}>
+          Copy links
         </button>
-        <button type="button" className="link small" onClick={() => downloadCsv(csvFilename(playlistName(prompt)), tracks)}>
+        <button
+          type="button"
+          className="btn alt"
+          onClick={() => {
+            downloadCsv(csvFilename(playlistName(prompt)), tracks);
+            onToast?.('CSV downloaded');
+          }}
+        >
           Download CSV
         </button>
-        {copied === 'done' && (
-          <p role="status" className="saved small">
-            Copied. Paste them into a playlist in the Spotify desktop app.
-          </p>
-        )}
-        {copied === 'failed' && (
-          <p role="alert" className="error small">
-            Your browser blocked copying. Use Download CSV instead.
-          </p>
-        )}
       </div>
-    </div>
+      {messages}
+      {copied === 'done' && (
+        <p role="status" className="note">
+          Copied. Paste them into a playlist in the Spotify desktop app.
+        </p>
+      )}
+      {copied === 'failed' && (
+        <p role="alert" className="error-msg small">
+          Your browser blocked copying. Use Download CSV instead.
+        </p>
+      )}
+    </>
   );
 }

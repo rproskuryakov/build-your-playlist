@@ -1,14 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { examplePrompts, searchFixtures } from '../fixtures/playlist';
 import { API_URL, USE_FIXTURES } from '../lib/api';
+import { currentSkin, type Skin } from '../lib/skin';
 import { SPOTIFY_NOT_ALLOWED, takeRememberedPlaylist } from '../lib/spotify';
 import type { Track } from '../lib/types';
+import LoadingOverlay from './LoadingOverlay';
 import SaveButtons from './SaveButtons';
+import Toast from './Toast';
+
+const MAX = 160;
+const PLACEHOLDER: Record<Skin, string> = {
+  tape: 'rainy-day jazz for coding…',
+  neon: '3am drive through a neon city…',
+};
 
 const searchTerm = (t: Track) => encodeURIComponent(`${t.artist} ${t.title}`);
 const spotifyHref = (t: Track) => t.spotifyUrl ?? `https://open.spotify.com/search/${searchTerm(t)}`;
 const appleMusicHref = (t: Track) => t.appleMusicUrl ?? `https://music.apple.com/search?term=${searchTerm(t)}`;
-
 
 async function fetchPlaylist(prompt: string): Promise<Track[]> {
   if (USE_FIXTURES) {
@@ -30,7 +38,34 @@ async function fetchPlaylist(prompt: string): Promise<Track[]> {
   return data.tracks;
 }
 
-export default function PlaylistBuilder() {
+function TrackRows({ tracks, offset }: { tracks: Track[]; offset: number }) {
+  return (
+    <ol>
+      {tracks.map((t, i) => (
+        <li key={`${t.artist}-${t.title}`}>
+          <span className="n">{String(i + offset).padStart(2, '0')}</span>
+          <span>
+            <span className="tt">{t.title}</span>
+            <span className="ar">
+              {t.artist}
+              {t.genre ? ` · ${t.genre}` : ''}
+            </span>
+          </span>
+          <span className="row-links">
+            <a href={spotifyHref(t)} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${t.title} on Spotify`}>
+              Spotify
+            </a>
+            <a href={appleMusicHref(t)} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${t.title} on Apple Music`}>
+              Apple Music
+            </a>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export default function PlaylistBuilder({ children }: { children?: ReactNode }) {
   const [prompt, setPrompt] = useState('');
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [builtFrom, setBuiltFrom] = useState('');
@@ -38,13 +73,33 @@ export default function PlaylistBuilder() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resumeSpotify, setResumeSpotify] = useState(false);
+  const [skin, setSkin] = useState<Skin>('tape');
+  const [toast, setToast] = useState<string | null>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const result = useRef<HTMLElement>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  function showToast(message: string) {
+    setToast(message);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 1800);
+  }
+
+  useEffect(() => {
+    setSkin(currentSkin());
+    const onSkin = () => setSkin(currentSkin());
+    window.addEventListener('skinchange', onSkin);
+    return () => window.removeEventListener('skinchange', onSkin);
+  }, []);
 
   // Back from Spotify's login: restore the playlist and finish saving it.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const result = params.get('spotify');
-    if (!result) return;
-    window.history.replaceState({}, '', window.location.pathname);
+    const outcome = params.get('spotify');
+    if (!outcome) return;
+    params.delete('spotify');
+    const rest = params.toString();
+    window.history.replaceState({}, '', window.location.pathname + (rest ? `?${rest}` : ''));
     const saved = takeRememberedPlaylist();
     if (saved) {
       setPrompt(saved.prompt);
@@ -52,12 +107,24 @@ export default function PlaylistBuilder() {
       setBuiltFrom(saved.prompt);
       setRound((r) => r + 1);
     }
-    if (result === 'connected' && saved) setResumeSpotify(true);
-    else if (result === 'not_allowed') setError(SPOTIFY_NOT_ALLOWED);
-    else if (result !== 'connected') setError('Spotify login did not finish. Try saving again.');
+    if (outcome === 'connected' && saved) setResumeSpotify(true);
+    else if (outcome === 'not_allowed') setError(SPOTIFY_NOT_ALLOWED);
+    else if (outcome !== 'connected') setError('Spotify login did not finish. Try saving again.');
   }, []);
 
-  async function build(text: string) {
+  // Bring a new result into view.
+  useEffect(() => {
+    if (round > 0) result.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [round]);
+
+  async function build(raw: string) {
+    const text = raw.trim();
+    if (loading) return;
+    if (!text) {
+      showToast('Write something on the label first');
+      textarea.current?.focus();
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -71,84 +138,147 @@ export default function PlaylistBuilder() {
     }
   }
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (prompt.trim()) build(prompt.trim());
+  function surprise() {
+    const pick = examplePrompts[Math.floor(Math.random() * examplePrompts.length)];
+    setPrompt(pick);
+    build(pick);
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (prompt.trim() && !loading) build(prompt.trim());
+      build(prompt);
     }
   }
 
+  const sideA = tracks ? tracks.slice(0, Math.ceil(tracks.length / 2)) : [];
+  const sideB = tracks ? tracks.slice(sideA.length) : [];
+
   return (
-    <div className="builder">
-      <form onSubmit={onSubmit}>
-        <label className="sr-only" htmlFor="prompt">
-          Describe the playlist you want
-        </label>
-        <textarea
-          id="prompt"
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder="Describe the playlist you want"
-          rows={2}
-        />
-        <div className="actions">
-          <button type="submit" disabled={loading || !prompt.trim()}>
-            {loading ? 'Building…' : 'Build playlist'}
+    <>
+      <section className="deck" aria-label="Prompt">
+        <form
+          className={`cassette${loading ? ' loading spin' : ''}`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            build(prompt);
+          }}
+        >
+          <i className="screw s1" />
+          <i className="screw s2" />
+          <i className="screw s3" />
+          <i className="screw s4" />
+          <div className="label">
+            <div className="top">
+              <b>Side A</b>
+              <span>C-60 · Type II</span>
+            </div>
+            {loading && <LoadingOverlay />}
+            <div className="rules">
+              <label className="sr-only" htmlFor="prompt">
+                Describe your playlist
+              </label>
+              <textarea
+                id="prompt"
+                ref={textarea}
+                value={prompt}
+                maxLength={MAX}
+                readOnly={loading}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={onKeyDown}
+                placeholder={PLACEHOLDER[skin]}
+                aria-describedby="count"
+              />
+            </div>
+            <div className="bot">
+              <span id="count">
+                {prompt.length} / {MAX}
+              </span>
+              <span>Write it like a mixtape label</span>
+            </div>
+            <div className="stripe" />
+          </div>
+          <div className="mech">
+            <div className="trap">
+              <span className="win" />
+              <div className="reel" />
+              <div className="tape" />
+              <div className="reel" />
+              <span className="base" />
+              <span className="hole l" />
+              <span className="hole r" />
+            </div>
+          </div>
+        </form>
+        <div className="controls">
+          <button type="button" className={`btn rec${loading ? ' busy' : ''}`} disabled={loading} onClick={() => build(prompt)}>
+            <i />
+            {loading ? 'Recording…' : 'Record playlist'}
           </button>
-          {!tracks && (
-            <ul className="examples">
-              {examplePrompts.map((p) => (
-                <li key={p}>
-                  <button type="button" className="link" onClick={() => setPrompt(p)}>
-                    {p}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <button type="button" className="btn alt" disabled={loading} onClick={surprise}>
+            Surprise me
+          </button>
         </div>
-      </form>
+        <div className="chips">
+          <small>Try:</small>
+          {examplePrompts.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="chip"
+              onClick={() => {
+                setPrompt(p);
+                textarea.current?.focus();
+              }}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+        {error && (
+          <p role="alert" className="error-msg">
+            {error}
+          </p>
+        )}
+      </section>
 
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+      {children}
+
+      {tracks && (
+        <section id="result" ref={result} key={round} aria-live="polite">
+          <div className="insert-head">
+            <h2>Tracklist insert</h2>
+            <span>Cut &amp; fold along the dashes</span>
+          </div>
+          {tracks.length === 0 ? (
+            <p className="empty-card">No tracks matched that description. Try naming a genre or a mood.</p>
+          ) : (
+            <article className="jcard">
+              <span className="fold" />
+              <div className="spine">
+                <div className="a">
+                  A<br />B
+                </div>
+                <div className="sticker">Fresh cut</div>
+                <div className="t">{builtFrom}</div>
+                <div className="d">{tracks.length} tracks</div>
+              </div>
+              <div className="tracks">
+                <div className="side">Side A</div>
+                <TrackRows tracks={sideA} offset={1} />
+                {sideB.length > 0 && (
+                  <>
+                    <div className="side">Side B</div>
+                    <TrackRows tracks={sideB} offset={sideA.length + 1} />
+                  </>
+                )}
+                <SaveButtons prompt={builtFrom} tracks={tracks} autoStartSpotify={resumeSpotify} onToast={showToast} />
+              </div>
+            </article>
+          )}
+        </section>
       )}
-
-      <div aria-live="polite" aria-busy={loading}>
-        {tracks && tracks.length === 0 && (
-          <p className="empty">No tracks matched that description. Try naming a genre or a mood.</p>
-        )}
-        {tracks && tracks.length > 0 && (
-          <SaveButtons key={`save-${round}`} prompt={builtFrom} tracks={tracks} autoStartSpotify={resumeSpotify} />
-        )}
-        {tracks && tracks.length > 0 && (
-          <ol className="tracks" key={round}>
-            {tracks.map((t, i) => (
-              <li key={`${t.artist}-${t.title}`} style={{ ['--i' as string]: i }}>
-                <span className="n">{String(i + 1).padStart(2, '0')}</span>
-                <span className="title">{t.title}</span>
-                <span className="artist">{t.artist}</span>
-                <span className="genre">{t.genre}</span>
-                <span className="listen">
-                  <a href={spotifyHref(t)} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${t.title} on Spotify`}>
-                    Spotify
-                  </a>
-                  <a href={appleMusicHref(t)} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${t.title} on Apple Music`}>
-                    Apple Music
-                  </a>
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-    </div>
+      <Toast message={toast} />
+    </>
   );
 }

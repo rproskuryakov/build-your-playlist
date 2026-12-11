@@ -1,6 +1,10 @@
 ---
 import PlaylistBuilder from '../components/PlaylistBuilder';
+import SkinSwitcher from '../components/SkinSwitcher';
 import '../styles/global.css';
+
+const ticker = ['rainy-day jazz', '90s workout', '3am neon drive', 'cozy december', 'hardcore but melodic', 'lo-fi for a mountain train'];
+const tickerText = ticker.map((t) => `${t} ✺ `).join('');
 ---
 
 <html lang="en">
@@ -8,11 +12,35 @@ import '../styles/global.css';
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Build your playlist</title>
+    <script is:inline>
+      // Set the skin before first paint: ?skin= wins, then the saved choice.
+      try {
+        var k = new URLSearchParams(location.search).get('skin') || localStorage.getItem('skin');
+        if (k === 'neon' || k === 'tape') document.documentElement.dataset.skin = k;
+      } catch (e) {}
+    </script>
   </head>
   <body>
-    <main class="page">
-      <p class="brand">Build your playlist</p>
-      <PlaylistBuilder client:load />
-    </main>
+    <div class="horizon" aria-hidden="true"></div>
+    <div class="wrap">
+      <header>
+        <div class="logo">Build your <span>playlist</span></div>
+        <div class="hr">
+          <SkinSwitcher client:load />
+          <div class="meta">18k artists · 2M tracks</div>
+        </div>
+      </header>
+      <h1>
+        <span class="for-tape">Describe the <em>tape.</em><br />We'll record it.</span>
+        <span class="for-neon">Describe the <em>drive.</em><br />We'll cue it up.</span>
+      </h1>
+      <p class="sub">
+        Write a mood, an activity or a vibe on the label. Hit record. Get a tracklist you can take to Spotify or Apple Music.
+      </p>
+      <PlaylistBuilder client:load>
+        <div class="ticker" aria-hidden="true"><div>{tickerText}{tickerText}</div></div>
+      </PlaylistBuilder>
+      <footer><span>Built from everynoise.com genre data</span><span>Astro + React · Cloudflare</span></footer>
+    </div>
   </body>
 </html>
