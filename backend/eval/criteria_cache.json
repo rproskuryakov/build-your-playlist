@@ -1,4 +1,66 @@
 {
+ "2016 millennial-optimism throwback": {
+  "criteria": {
+   "artists": [
+    "The Chainsmokers",
+    "Calvin Harris",
+    "Justin Bieber",
+    "Twenty One Pilots",
+    "Mark Ronson",
+    "Dua Lipa",
+    "Major Lazer",
+    "Sia"
+   ],
+   "genres": [
+    "dance pop",
+    "electropop",
+    "tropical house",
+    "modern rock",
+    "indietronica",
+    "commercial pop",
+    "synthpop"
+   ],
+   "moods": [
+    "optimistic",
+    "nostalgic",
+    "energetic",
+    "uplifting"
+   ],
+   "sound": "Bright 2016 millennial electropop and tropical house with upbeat, optimistic energy, catchy synth hooks, polished digital production, tropical plucks, and soaring celebratory vocals.",
+   "tempo_max": 130.0,
+   "tempo_min": 110.0
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "3am drive through a neon city": {
+  "criteria": {
+   "artists": [
+    "The Midnight",
+    "Kavinsky",
+    "Gunship",
+    "Perturbator",
+    "FM-84"
+   ],
+   "genres": [
+    "synthwave",
+    "darksynth",
+    "cyberpunk",
+    "chillwave",
+    "vaporwave",
+    "night drive"
+   ],
+   "moods": [
+    "night",
+    "melancholic",
+    "atmospheric",
+    "cinematic"
+   ],
+   "sound": "Late night synthwave and darksynth featuring pulsing analog basslines, shimmering vintage synthesizers, moody atmospheres, steady mid-tempo drum machine beats, and a sleek neon-soaked cinematic aesthetic.",
+   "tempo_max": 130.0,
+   "tempo_min": 100.0
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
  "70s uk punk": {
   "criteria": {
    "artists": [
@@ -41,6 +103,95 @@
     "french rap"
    ],
    "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "Afrobeats sunset rooftop": {
+  "criteria": {
+   "artists": [
+    "Burna Boy",
+    "Wizkid",
+    "Davido",
+    "Tems",
+    "Rema",
+    "CKay",
+    "Asake"
+   ],
+   "genres": [
+    "afrobeats",
+    "nigerian pop",
+    "afropop",
+    "tropical house",
+    "chillout"
+   ],
+   "moods": [
+    "sunset",
+    "chill",
+    "vibrant",
+    "relaxing"
+   ],
+   "sound": "Upbeat and smooth afrobeats with warm tropical rhythms, lush synth pads, relaxed percussion, and soulful melodic vocals, perfect for golden hour lounging on a warm evening.",
+   "tempo_max": null,
+   "tempo_min": null
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "Georgian polyphony for a candlelit dinner": {
+  "criteria": {
+   "artists": [
+    "Rustavi Choir",
+    "Basiani",
+    "Trio Mandili",
+    "Anchiskhati Choir",
+    "Erisioni",
+    "Sakhioba"
+   ],
+   "genres": [
+    "georgian folk",
+    "traditional georgian",
+    "choral",
+    "chamber choir",
+    "drone folk",
+    "sacred choral"
+   ],
+   "moods": [
+    "candlelit",
+    "romantic",
+    "intimate",
+    "meditative"
+   ],
+   "sound": "Ancient traditional Georgian polyphony featuring rich, resonant male vocal harmonies, solemn drone notes, and acoustic vocal blending, creating an intimate, meditative, and romantic atmosphere suited for a quiet candlelit dinner.",
+   "tempo_max": 90.0,
+   "tempo_min": 50.0
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "UK garage for a summer evening walk": {
+  "criteria": {
+   "artists": [
+    "Disclosure",
+    "Artful Dodger",
+    "Craig David",
+    "Burial",
+    "MJ Cole",
+    "Overmono"
+   ],
+   "genres": [
+    "uk garage",
+    "2step",
+    "speed garage",
+    "future garage",
+    "bassline"
+   ],
+   "moods": [
+    "summer",
+    "evening",
+    "walk",
+    "chill"
+   ],
+   "sound": "Upbeat UK garage and 2step with syncopated breakbeats, warm sub-basses, shimmering synth chords, and soulful vocal chops, creating a breezy, rhythmic atmosphere ideal for warm sunset strolls.",
+   "tempo_max": 135.0,
+   "tempo_min": 125.0
   },
   "model": "gemini-3.5-flash-lite"
  },
@@ -143,6 +294,35 @@
     "avant-garde"
    ],
    "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "bedroom pop with cassette hiss": {
+  "criteria": {
+   "artists": [
+    "Clairo",
+    "Rex Orange County",
+    "Beabadoobee",
+    "Mac DeMarco",
+    "Girl in Red",
+    "Cuco"
+   ],
+   "genres": [
+    "bedroom pop",
+    "lo-fi indie",
+    "chillwave",
+    "indie pop",
+    "shimmer pop"
+   ],
+   "moods": [
+    "nostalgic",
+    "cozy",
+    "melancholic",
+    "dreamy"
+   ],
+   "sound": "Dreamy bedroom pop featuring warm cassette hiss, vintage analog synth pads, muted guitars, lazy drum machine beats, and soft, intimate vocals wrapped in lo-fi tape saturation.",
+   "tempo_max": null,
+   "tempo_min": null
   },
   "model": "gemini-3.5-flash-lite"
  },
@@ -263,6 +443,34 @@
     "cowboy western"
    ],
    "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "cozy December, no Christmas songs": {
+  "criteria": {
+   "artists": [
+    "Bon Iver",
+    "Sufjan Stevens",
+    "Fleet Foxes",
+    "Iron & Wine",
+    "Norah Jones"
+   ],
+   "genres": [
+    "chamber folk",
+    "indie folk",
+    "acoustic pop",
+    "modern classical",
+    "ambient"
+   ],
+   "moods": [
+    "cozy",
+    "warm",
+    "peaceful",
+    "intimate"
+   ],
+   "sound": "Cozy acoustic folk and modern classical music with warm fingerpicked guitars, gentle piano, soft breathy vocals, and intimate winter ambience, evoking a peaceful December evening indoors.",
+   "tempo_max": null,
+   "tempo_min": null
   },
   "model": "gemini-3.5-flash-lite"
  },
@@ -436,6 +644,63 @@
   },
   "model": "gemini-3.5-flash-lite"
  },
+ "first snow, wool sweater, quiet piano": {
+  "criteria": {
+   "artists": [
+    "Ludovico Einaudi",
+    "Max Richter",
+    "Nils Frahm",
+    "Olafur Arnalds",
+    "Brian Eno",
+    "Dustin O'Halloran"
+   ],
+   "genres": [
+    "neo-classical",
+    "ambient piano",
+    "modern classical",
+    "ambient",
+    "sleep",
+    "quiet storm"
+   ],
+   "moods": [
+    "quiet",
+    "melancholic",
+    "peaceful",
+    "cozy"
+   ],
+   "sound": "Minimalist solo piano music with a slow tempo and gentle, melancholic mood. Intimate acoustic recording with soft felt piano tones, evoking cold winter days and quiet indoor solitude.",
+   "tempo_max": 80.0,
+   "tempo_min": 50.0
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "football-final energy with stadium singalongs": {
+  "criteria": {
+   "artists": [
+    "The Killers",
+    "Queen",
+    "Oasis",
+    "Coldplay",
+    "The White Stripes"
+   ],
+   "genres": [
+    "anthem rock",
+    "stadium rock",
+    "dance rock",
+    "britpop",
+    "punk"
+   ],
+   "moods": [
+    "triumphant",
+    "energetic",
+    "excited"
+   ],
+   "sound": "High-energy stadium rock with driving beats, huge electric guitar riffs, and massive crowd singalong choruses designed for a celebratory sports final.",
+   "tempo_max": 140.0,
+   "tempo_min": 110.0
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
  "high energy workout rap": {
   "criteria": {
    "artists": [
@@ -489,6 +754,35 @@
     "pop"
    ],
    "moods": []
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "indie sleaze house party, 2009 flash photos": {
+  "criteria": {
+   "artists": [
+    "LCD Soundsystem",
+    "MGMT",
+    "Crystal Castles",
+    "Justice",
+    "The Rapture",
+    "Simian Mobile Disco"
+   ],
+   "genres": [
+    "indie sleaze",
+    "electro house",
+    "dance punk",
+    "new rave",
+    "bloghouse",
+    "indie rock"
+   ],
+   "moods": [
+    "hedonistic",
+    "nostalgic",
+    "energetic"
+   ],
+   "sound": "High-energy indie sleaze and electro house from the late 2000s, featuring raw distorted synthesizers, driving four-on-the-floor beats, gritty guitar riffs, sarcastic vocals, and a hedonistic, sweaty underground club atmosphere.",
+   "tempo_max": 130.0,
+   "tempo_min": 115.0
   },
   "model": "gemini-3.5-flash-lite"
  },
@@ -613,6 +907,37 @@
     "nostalgic",
     "moody"
    ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "lo-fi for a train through the mountains": {
+  "criteria": {
+   "artists": [
+    "Nujabes",
+    "J Dilla",
+    "Limes",
+    "ChilledCow",
+    "Tomppabeats",
+    "Idealism",
+    "Jinsang"
+   ],
+   "genres": [
+    "lo-fi beats",
+    "chillhop",
+    "ambient lo-fi",
+    "jazzhop",
+    "study beat",
+    "downtempo"
+   ],
+   "moods": [
+    "melancholic",
+    "nostalgic",
+    "peaceful",
+    "cozy"
+   ],
+   "sound": "Melancholic and nostalgic lo-fi hip hop with a medium-slow tempo, dusty vinyl crackle, warm mellow jazz piano chords, gentle acoustic guitar plucks, soft muffled drums, and intimate atmosphere suited for looking out a train window at mountain landscapes.",
+   "tempo_max": 95.0,
+   "tempo_min": 70.0
   },
   "model": "gemini-3.5-flash-lite"
  },
@@ -759,6 +1084,94 @@
   },
   "model": "gemini-3.5-flash-lite"
  },
+ "new hyperpop for a glitchy sprint": {
+  "criteria": {
+   "artists": [
+    "SOPHIE",
+    "100 gecs",
+    "Charli XCX",
+    "A.G. Cook",
+    "Rico Nasty",
+    "daine"
+   ],
+   "genres": [
+    "hyperpop",
+    "glitchcore",
+    "bubblegum bass",
+    "digicore",
+    "pc music",
+    "experimental pop"
+   ],
+   "moods": [
+    "glitchy",
+    "energetic",
+    "futuristic"
+   ],
+   "sound": "high-energy, futuristic hyperpop with distorted bass, heavy glitch effects, rapid synthetic beats, fast tempo for sprinting, glossy vocals, and maximalist modern electronic production.",
+   "tempo_max": 180.0,
+   "tempo_min": 140.0
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "pre-gig adrenaline, hardcore but melodic": {
+  "criteria": {
+   "artists": [
+    "Turnstile",
+    "Every Time I Die",
+    "Refused",
+    "Knocked Loose",
+    "Title Fight"
+   ],
+   "genres": [
+    "melodic hardcore",
+    "hardcore punk",
+    "post-hardcore",
+    "punk",
+    "modern rock"
+   ],
+   "moods": [
+    "adrenaline",
+    "energetic",
+    "aggressive",
+    "pumped"
+   ],
+   "sound": "High-energy melodic hardcore with driving fast tempos, aggressive yet soaring vocals, distorted crunching guitars, heavy drums, and an intense pre-gig adrenaline rush production style.",
+   "tempo_max": 200.0,
+   "tempo_min": 140.0
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "rainy-day jazz for coding": {
+  "criteria": {
+   "artists": [
+    "Miles Davis",
+    "Bill Evans",
+    "Dave Brubeck",
+    "Chet Baker",
+    "The Dave Brubeck Quartet",
+    "Norah Jones"
+   ],
+   "genres": [
+    "jazz",
+    "cool jazz",
+    "smooth jazz",
+    "ambient jazz",
+    "contemporary jazz",
+    "bossa nova"
+   ],
+   "moods": [
+    "rainy",
+    "focus",
+    "calm",
+    "melancholic",
+    "relaxing"
+   ],
+   "sound": "calm and mellow jazz with a rainy mood, slow to mid tempo, featuring soft piano chords, muted trumpet, gentle brush drums, and acoustic bass, intimate and atmospheric production ideal for deep focus and coding.",
+   "tempo_max": 95.0,
+   "tempo_min": 60.0
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
  "renaissance choral music": {
   "criteria": {
    "artists": [
@@ -867,6 +1280,34 @@
     "melancholic",
     "cathartic"
    ]
+  },
+  "model": "gemini-3.5-flash-lite"
+ },
+ "slow Sunday kitchen with sunlight": {
+  "criteria": {
+   "artists": [
+    "Jack Johnson",
+    "Norah Jones",
+    "Feist",
+    "Colbie Caillat",
+    "José González"
+   ],
+   "genres": [
+    "acoustic pop",
+    "chamber pop",
+    "indie folk",
+    "singer-songwriter",
+    "bossa nova"
+   ],
+   "moods": [
+    "slow",
+    "sunlight",
+    "peaceful",
+    "warm"
+   ],
+   "sound": "A warm, slow, and peaceful acoustic indie folk and bossa nova style with gentle fingerpicked guitars, soft vocals, and a relaxed, sunny Sunday morning atmosphere.",
+   "tempo_max": 95.0,
+   "tempo_min": 60.0
   },
   "model": "gemini-3.5-flash-lite"
  },

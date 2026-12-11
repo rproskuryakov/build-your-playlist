@@ -248,3 +248,82 @@ kind = "vague"
 [[prompt]]
 text = "something new and weird"
 kind = "vague"
+
+# --- Perplexity-suggested themes -------------------------------------------------
+
+[[prompt]]
+text = "rainy-day jazz for coding"
+kind = "activity"
+genres = ["jazz", "cool jazz", "jazz piano", "jazz fusion", "contemporary jazz"]
+
+[[prompt]]
+text = "3am drive through a neon city"
+kind = "mood"
+genres = ["synthwave", "darksynth", "synthpop", "chillwave"]
+
+[[prompt]]
+text = "slow Sunday kitchen with sunlight"
+kind = "mood"
+genres = ["acoustic pop", "indie folk", "folk-pop", "bossa nova", "singer-songwriter"]
+
+[[prompt]]
+text = "pre-gig adrenaline, hardcore but melodic"
+kind = "mood"
+genres = ["melodic hardcore", "hardcore punk", "punk", "pop punk", "skate punk", "post-hardcore"]
+
+[[prompt]]
+text = "first snow, wool sweater, quiet piano"
+kind = "mood"
+genres = ["neoclassicism", "classical piano", "new age piano", "japanese piano", "indie folk", "singer-songwriter"]
+
+[[prompt]]
+text = "new hyperpop for a glitchy sprint"
+kind = "activity"
+genres = ["hyperpop", "glitchcore", "electropop"]
+
+[[prompt]]
+text = "UK garage for a summer evening walk"
+kind = "genre-era"
+genres = ["uk garage", "speed garage", "future garage", "bassline"]
+
+[[prompt]]
+text = "bedroom pop with cassette hiss"
+kind = "mood"
+genres = ["bedroom pop", "lo-fi", "indie pop", "dream pop", "chillwave", "bedroom soul"]
+
+[[prompt]]
+text = "indie sleaze house party, 2009 flash photos"
+kind = "genre-era"
+genres = ["electroclash", "dance-punk", "new rave", "indietronica", "indie rock"]
+artists = ["Cut Copy", "The Rapture", "Yeah Yeah Yeahs", "!!!"]
+
+[[prompt]]
+text = "Afrobeats sunset rooftop"
+kind = "language-region"
+genres = ["afrobeats", "afropop", "afro r&b", "nigerian pop", "afroswing"]
+
+[[prompt]]
+text = "cozy December, no Christmas songs"
+kind = "mixed"
+genres = ["indie folk", "acoustic pop", "singer-songwriter", "folk-pop", "chamber pop"]
+
+[[prompt]]
+text = "football-final energy with stadium singalongs"
+kind = "activity"
+genres = ["britpop", "pop rock", "anthem emo", "indie anthem-folk"]
+artists = ["Oasis"]
+
+[[prompt]]
+text = "Georgian polyphony for a candlelit dinner"
+kind = "language-region"
+genres = ["georgian folk", "georgian pop", "polyphony", "world", "caucasian folk"]
+
+[[prompt]]
+text = "2016 millennial-optimism throwback"
+kind = "genre-era"
+genres = ["pop", "dance pop", "tropical house", "electropop", "indie pop", "post-teen pop"]
+
+[[prompt]]
+text = "lo-fi for a train through the mountains"
+kind = "mood"
+genres = ["lo-fi", "lo-fi beats", "chillhop", "ambient", "downtempo", "chillwave"]
