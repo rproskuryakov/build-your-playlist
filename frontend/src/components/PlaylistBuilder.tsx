@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { examplePrompts, fixtureTracks } from '../fixtures/playlist';
+import { examplePrompts, searchFixtures } from '../fixtures/playlist';
 import { API_URL, USE_FIXTURES } from '../lib/api';
 import { SPOTIFY_NOT_ALLOWED, takeRememberedPlaylist } from '../lib/spotify';
 import type { Track } from '../lib/types';
@@ -13,7 +13,7 @@ const appleMusicHref = (t: Track) => t.appleMusicUrl ?? `https://music.apple.com
 async function fetchPlaylist(prompt: string): Promise<Track[]> {
   if (USE_FIXTURES) {
     await new Promise((r) => setTimeout(r, 700));
-    return fixtureTracks;
+    return searchFixtures(prompt);
   }
   const res = await fetch(`${API_URL}/api/playlists`, {
     method: 'POST',

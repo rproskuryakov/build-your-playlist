@@ -11,7 +11,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "cf:dev": "astro build && wrangler dev",
-    "deploy": "astro build && wrangler deploy"
+    "deploy": "astro build && wrangler deploy",
+    "deploy:fixtures": "PUBLIC_USE_FIXTURES=true astro build && wrangler deploy"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.0",
