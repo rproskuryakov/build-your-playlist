@@ -21,7 +21,12 @@ primary_region = 'fra'
   cpus = 1
 
 [env]
-  USE_FIXTURES = 'true'
+  USE_FIXTURES = 'false'
+  SEMANTIC_SEARCH = 'true'
+  FRONTEND_URL = 'https://untitledtape.com'
+  CORS_ORIGINS = '["https://untitledtape.com"]'
+  SPOTIFY_REDIRECT_URI = 'https://untitledtape.com/api/spotify/callback'
+  SESSION_HTTPS_ONLY = 'true'
 
 [[http_service.checks]]
   method = 'GET'
