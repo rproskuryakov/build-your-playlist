@@ -27,6 +27,7 @@ primary_region = 'fra'
   CORS_ORIGINS = '["https://untitledtape.com"]'
   SPOTIFY_REDIRECT_URI = 'https://untitledtape.com/api/spotify/callback'
   SESSION_HTTPS_ONLY = 'true'
+  SPOTIFY_SAVE_MODE = 'user'
 
 [[http_service.checks]]
   method = 'GET'
